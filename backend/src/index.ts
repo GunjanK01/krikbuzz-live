@@ -1,14 +1,9 @@
 import "dotenv/config";
-import express from "express";
-import cors from "cors";
+import { startServer } from "./server.ts";
 
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
-
-const port = Number(process.env.PORT) || 4000;
-app.listen(port, () => console.log(`API on port ${port}`));
+try {
+  await startServer();
+} catch (error) {
+  console.error("API could not start. Check the database configuration and run npm run db:setup if needed.", error);
+  process.exitCode = 1;
+}

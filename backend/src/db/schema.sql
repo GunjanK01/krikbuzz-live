@@ -1,0 +1,33 @@
+CREATE TABLE IF NOT EXISTS matches (
+  id text PRIMARY KEY,
+  home_team text NOT NULL,
+  away_team text NOT NULL,
+  last_seq integer NOT NULL DEFAULT 0 CHECK (last_seq >= 0),
+  cycle integer NOT NULL DEFAULT 1 CHECK (cycle >= 1)
+);
+
+CREATE TABLE IF NOT EXISTS balls (
+  match_id text NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  seq integer NOT NULL CHECK (seq > 0),
+  cycle integer NOT NULL CHECK (cycle >= 1),
+  innings integer NOT NULL CHECK (innings IN (1, 2)),
+  over_number integer NOT NULL CHECK (over_number BETWEEN 0 AND 19),
+  ball_number integer NOT NULL CHECK (ball_number BETWEEN 1 AND 6),
+  bat_runs integer NOT NULL CHECK (bat_runs >= 0),
+  extras integer NOT NULL CHECK (extras >= 0),
+  extra_type text CHECK (extra_type IN ('wide', 'no_ball')),
+  dismissal text CHECK (dismissal IN (
+    'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket', 'run_out',
+    'obstructing_the_field', 'hit_the_ball_twice'
+  )),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (match_id, seq),
+  CHECK (extra_type IS NULL OR extras >= 1),
+  CHECK (extra_type IS DISTINCT FROM 'wide' OR bat_runs = 0)
+);
+
+CREATE INDEX IF NOT EXISTS balls_match_cycle_seq ON balls (match_id, cycle, seq);
+
+INSERT INTO matches (id, home_team, away_team)
+VALUES ('demo', 'India', 'Australia')
+ON CONFLICT (id) DO NOTHING;

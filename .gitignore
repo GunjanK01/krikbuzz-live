@@ -3,3 +3,8 @@ node_modules/
 dist/
 .env
 .env.*
+notes/
+.env
+.env.*
+!.env.example
+.neon
