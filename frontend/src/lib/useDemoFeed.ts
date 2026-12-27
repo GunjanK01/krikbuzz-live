@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { demoSocketUrl, getDemoBalls, getDemoMatch } from "./api";
 import { applyDelivery } from "./liveScore";
-import type { Ball, LiveBall, Match } from "./types";
+import type { Ball, LeaderboardUpdate, LiveBall, Match } from "./types";
 
 const FEED_SIZE = 30;
 type Status = "loading" | "connecting" | "live" | "reconnecting" | "empty" | "error";
@@ -9,6 +9,7 @@ type Status = "loading" | "connecting" | "live" | "reconnecting" | "empty" | "er
 export function useDemoFeed(refresh: number) {
   const [view, setView] = useState<{ match: Match; balls: Ball[] } | null>(null);
   const [status, setStatus] = useState<Status>("loading");
+  const [leaderboardRevision, setLeaderboardRevision] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -42,10 +43,17 @@ export function useDemoFeed(refresh: number) {
       connection.onmessage = (event) => {
         if (controller.signal.aborted || socket !== connection || !snapshot) return;
         try {
-          const message: LiveBall | { type: "ready"; seq: number } = JSON.parse(event.data);
+          const message: LiveBall | LeaderboardUpdate | { type: "ready"; seq: number } = JSON.parse(event.data);
           if (message.type === "ready") {
             attempt = 0;
             setStatus("live");
+            setLeaderboardRevision((value) => value + 1);
+            return;
+          }
+          if (message.type === "leaderboard") {
+            if (message.matchId === snapshot.id && message.cycle >= snapshot.cycle) {
+              setLeaderboardRevision((value) => value + 1);
+            }
             return;
           }
           if (message.type !== "ball" || message.seq <= snapshot.lastSeq) return;
@@ -98,5 +106,5 @@ export function useDemoFeed(refresh: number) {
     };
   }, [refresh]);
 
-  return { view, status, error };
+  return { view, status, error, leaderboardRevision };
 }

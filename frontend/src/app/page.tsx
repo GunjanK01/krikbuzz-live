@@ -4,6 +4,9 @@ import { useState } from "react";
 import { Account } from "@/components/Account";
 import { BallFeed } from "@/components/BallFeed";
 import { Scoreboard } from "@/components/Scoreboard";
+import { Predictions } from "@/components/Predictions";
+import { Leaderboard } from "@/components/Leaderboard";
+import type { Session } from "@/lib/types";
 import { useDemoFeed } from "@/lib/useDemoFeed";
 
 const statusLabels = {
@@ -17,7 +20,8 @@ const statusLabels = {
 
 export default function Home() {
   const [refresh, setRefresh] = useState(0);
-  const { view, status, error } = useDemoFeed(refresh);
+  const [session, setSession] = useState<Session | null>(null);
+  const { view, status, error, leaderboardRevision } = useDemoFeed(refresh);
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-5 sm:px-6 sm:py-8">
@@ -33,7 +37,19 @@ export default function Home() {
         </div>
       )}
       {view && <Scoreboard match={view.match} />}
-      <Account />
+      <Account session={session} setSession={setSession} />
+      {view && (
+        <>
+          <Predictions
+            key={`${view.match.id}:${view.match.cycle}:${session?.user.id ?? "guest"}`}
+            match={view.match} recent={view.balls} token={session?.token}
+            live={status === "live"} revision={leaderboardRevision}
+          />
+          <Leaderboard key={`${view.match.id}:${view.match.cycle}`}
+            matchId={view.match.id} cycle={view.match.cycle} revision={leaderboardRevision}
+          />
+        </>
+      )}
       {view && <BallFeed balls={[...view.balls].reverse()} />}
     </main>
   );

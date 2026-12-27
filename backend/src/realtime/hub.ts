@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import type { Pool } from "pg";
 import { WebSocket, WebSocketServer } from "ws";
 import { ballColumns } from "../db/columns.ts";
+import type { BallPublisher } from "../services/ingestBall.ts";
 import { countsAsWicket } from "../services/computeScoreboard.ts";
 import type { Ball } from "../types.ts";
 import { DeliveryStream } from "./deliveryStream.ts";
@@ -11,7 +12,7 @@ const MAX_PENDING_DELIVERIES = 1_000;
 
 export function attachHub(server: Server, pool: Pool) {
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
-  const rooms = new Map<string, Set<DeliveryStream>>();
+  const rooms = new Map<string, Map<WebSocket, DeliveryStream>>();
   const alive = new Set<WebSocket>();
   const replays = new Set<Promise<void>>();
   let stopping = false;
@@ -62,12 +63,12 @@ export function attachHub(server: Server, pool: Pool) {
     const stream = new DeliveryStream(since, ({ ball, publishedAt }) => {
       send(socket, { ...ball, type: "ball", wicket: countsAsWicket(ball), publishedAt });
     }, () => socket.close(1013, "Reconnect to catch up"));
-    const room = rooms.get(matchId) ?? new Set<DeliveryStream>();
+    const room = rooms.get(matchId) ?? new Map<WebSocket, DeliveryStream>();
     rooms.set(matchId, room);
-    room.add(stream);
+    room.set(socket, stream);
     socket.once("close", () => {
       alive.delete(socket);
-      room.delete(stream);
+      room.delete(socket);
       if (!room.size) rooms.delete(matchId);
     });
 
@@ -92,16 +93,19 @@ export function attachHub(server: Server, pool: Pool) {
   heartbeat.unref();
 
   return {
-    publish(ball: Ball) {
+    publish: ((ball, leaderboard) => {
       const publishedAt = Date.now();
-      for (const stream of rooms.get(ball.matchId) ?? []) {
+      for (const [socket, stream] of rooms.get(ball.matchId) ?? []) {
         // The stream discards deliveries already seen during replay.
         stream.publish({ ball, publishedAt });
         if (stream.bufferedCount > MAX_PENDING_DELIVERIES) {
           stream.closeForBacklog();
         }
+        if (leaderboard && stream.isLive) {
+          send(socket, { type: "leaderboard", ...leaderboard });
+        }
       }
-    },
+    }) satisfies BallPublisher,
     async close() {
       stopping = true;
       clearInterval(heartbeat);

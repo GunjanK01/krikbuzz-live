@@ -45,3 +45,32 @@ export interface Session {
   token: string;
   user: User;
 }
+
+export type RunsBucket = "0-5" | "6-10" | "11+";
+
+export interface PredictionTarget {
+  innings: 1 | 2;
+  over: number;
+}
+
+export interface PredictionInput extends PredictionTarget {
+  bucket: RunsBucket;
+}
+
+export interface Prediction extends PredictionInput {
+  id: string;
+  points: number;
+  scoredAt: string | null;
+}
+
+export interface LeaderboardEntry {
+  userId: string;
+  name: string;
+  points: number;
+}
+
+export interface LeaderboardUpdate {
+  type: "leaderboard";
+  matchId: string;
+  cycle: number;
+}

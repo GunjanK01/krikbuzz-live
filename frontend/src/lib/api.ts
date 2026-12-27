@@ -1,13 +1,20 @@
-import type { Ball, Match, Session } from "./types";
+import type { Ball, LeaderboardEntry, Match, Prediction, PredictionInput, Session } from "./types";
 
 const baseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-async function get<T>(path: string, signal: AbortSignal): Promise<T> {
+async function responseError(response: Response) {
+  const result = await response.json().catch(() => null);
+  const message = typeof result?.error === "string" ? result.error.trim() : "";
+  return new Error(message || `Request failed (${response.status})`);
+}
+
+async function get<T>(path: string, signal: AbortSignal, token?: string): Promise<T> {
   const response = await fetch(baseUrl + path, {
     cache: "no-store",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
   });
-  if (!response.ok) throw new Error(`API returned ${response.status}`);
+  if (!response.ok) throw await responseError(response);
   return response.json();
 }
 
@@ -30,11 +37,7 @@ async function post<T>(path: string, body: object, token?: string): Promise<T> {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) {
-    const result = await response.json().catch(() => null);
-    const message = typeof result?.error === "string" ? result.error.trim() : "";
-    throw new Error(message || `Request failed (${response.status})`);
-  }
+  if (!response.ok) throw await responseError(response);
   return response.json();
 }
 
@@ -55,4 +58,22 @@ export function demoSocketUrl(seq: number) {
   endpoint.searchParams.set("matchId", "demo");
   endpoint.searchParams.set("since", String(seq));
   return endpoint.toString();
+}
+
+export function getLeaderboard(matchId: string, signal: AbortSignal) {
+  return get<{ cycle: number; leaderboard: LeaderboardEntry[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/leaderboard`, signal,
+  );
+}
+
+export function getMyPredictions(matchId: string, token: string, signal: AbortSignal) {
+  return get<{ cycle: number; predictions: Prediction[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions/me`, signal, token,
+  );
+}
+
+export function savePrediction(matchId: string, token: string, input: PredictionInput) {
+  return post<{ cycle: number; prediction: Prediction }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions`, input, token,
+  );
 }

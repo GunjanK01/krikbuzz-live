@@ -33,7 +33,7 @@ Open [http://localhost:3000](http://localhost:3000). A refresh starts a new brow
 
 Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally, then run `npm run admin:seed` from `backend/`. This creates the account or promotes the matching email and resets its password. Public signup always creates a fan. Log in as the admin to use the **Simulate delivery** control.
 
-## Version 2 API
+## API
 
 - `GET /api/health` returns `{"status":"ok"}`.
 - `GET /api/matches` returns `{ "matches": [...] }` with match sequence, active cycle, innings, and scores.
@@ -41,6 +41,10 @@ Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally, then run `npm run admin:seed` fr
 - `POST /api/auth/signup` accepts `email`, `password`, and `name`. `POST /api/auth/login` accepts `email` and `password`. Both return `{ token, user }`. Supply the token in the HTTP `Authorization: Bearer` header.
 - `POST /api/matches/:id/simulate` requires an admin. Omit the body or send `{}` for a random delivery. To specify a ball, send `batRuns`, `extras`, and optionally `extraType` and `dismissal`. Success returns HTTP 201 with `{ ball }`.
 - `/ws?matchId=demo&since=<seq>` is public. The server replays every later delivery as a `type: "ball"` message and sends `type: "ready"` with the cursor after the catch-up phase. Live delivery continues in sequence. A higher `cycle` on the next ball starts a new scoreboard while `seq` keeps increasing.
+
+- `POST /api/matches/:id/predictions` requires a Bearer token and accepts `{ innings, over, bucket }`. The API uses zero-based over indices (0–19). A successful submission returns `{ cycle, prediction }` with HTTP 201. The first delivery, including a wide or no-ball, locks the over.
+- `GET /api/matches/:id/predictions/me` requires a Bearer token and returns `{ matchId, cycle, predictions }`.
+- `GET /api/matches/:id/leaderboard` is public and returns `{ matchId, cycle, leaderboard }`. It ranks scored predictions by total points, then name and user ID. A live `type: "leaderboard"` frame prompts a refresh and carries no ball cursor.
 
 ## Verification
 
@@ -54,7 +58,7 @@ npm run db:setup -- --test
 npm run test:integration
 ```
 
-Set `TEST_DATABASE_URL` to a dedicated Neon test branch before running test setup or integration. The suite initializes the schema idempotently, creates a uniquely named match and user, and cleans them up. It exercises V1 scoring and transactional persistence, plus V2 auth, current database roles, simulation, and replay.
+Set `TEST_DATABASE_URL` to a dedicated Neon test branch before running test setup or integration. The suites initialize the schema idempotently and clean up their uniquely named test matches and users. They cover V1 scoring and persistence, V2 authentication and replay, and V3 prediction locking, scoring, and cycle isolation.
 
 With the local backend running, run the 50-client fan-out and reconnect check from `backend/`:
 
