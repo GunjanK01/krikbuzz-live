@@ -1,15 +1,24 @@
 import { createServer } from "node:http";
 import { Pool } from "pg";
 import { createApp } from "./app.ts";
+import { attachHub } from "./realtime/hub.ts";
 import { startSimulator } from "./services/simulator.ts";
 
 export async function startServer() {
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret?.trim()) throw new Error("JWT_SECRET is required.");
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("Set DATABASE_URL to the Neon application connection string.");
   const port = Number(process.env.PORT) || 4000;
   const pool = new Pool({ connectionString, connectionTimeoutMillis: 10_000 });
   pool.on("error", (error) => console.error("Idle database connection failed", error));
-  const server = createServer(createApp(pool));
+  const app = createApp(pool, {
+    jwtSecret,
+    corsOrigin: process.env.CORS_ORIGIN,
+    publish: (ball) => hub.publish(ball),
+  });
+  const server = createServer(app);
+  const hub = attachHub(server, pool);
 
   try {
     const { rows } = await pool.query("SELECT id FROM matches WHERE id = 'demo'");
@@ -22,24 +31,35 @@ export async function startServer() {
       });
     });
   } catch (error) {
-    await pool.end();
+    await hub.close().finally(() => pool.end());
     throw error;
   }
 
-  const stopSimulator = startSimulator(pool);
+  const stopSimulator = startSimulator(pool, hub.publish);
   console.log(`API on port ${port}`);
 
   let closing = false;
   async function shutdown() {
     if (closing) return;
     closing = true;
+    const forceExit = setTimeout(() => {
+      console.error("Server shutdown timed out");
+      process.exit(1);
+    }, 10_000).unref();
+    const pendingDelivery = stopSimulator();
+    const hubClosed = hub.close();
     const serverClosed = new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     });
     try {
-      await Promise.all([serverClosed, stopSimulator()]);
+      const results = await Promise.allSettled([pendingDelivery, hubClosed, serverClosed]);
+      for (const result of results) if (result.status === "rejected") throw result.reason;
     } finally {
-      await pool.end();
+      try {
+        await pool.end();
+      } finally {
+        clearTimeout(forceExit);
+      }
     }
   }
   function onSignal() {

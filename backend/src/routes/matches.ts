@@ -1,10 +1,14 @@
-import { Router } from "express";
+import { json, Router, type RequestHandler } from "express";
 import type { Pool } from "pg";
 import { ballColumns, matchColumns } from "../db/columns.ts";
 import { computeScoreboard } from "../services/computeScoreboard.ts";
+import { requireRole } from "../auth/auth.ts";
+import { parseDelivery } from "../services/deliveryInput.ts";
+import { ingestBall, MatchNotFoundError, type BallPublisher } from "../services/ingestBall.ts";
+import { simulateDelivery } from "../services/simulator.ts";
 import type { Ball, Match } from "../types.ts";
 
-export function matchesRouter(pool: Pool) {
+export function matchesRouter(pool: Pool, requireAuth: RequestHandler, publish?: BallPublisher) {
   const router = Router();
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -52,6 +56,22 @@ export function matchesRouter(pool: Pool) {
       return;
     }
     res.json(history);
+  });
+
+  router.post("/:id/simulate", requireAuth, requireRole("admin"), json(), async (req, res) => {
+    const delivery = parseDelivery(req.body);
+    const unparsedBody = req.body === undefined && (Number(req.get("Content-Length")) > 0 || req.get("Transfer-Encoding"));
+    if (delivery === null || unparsedBody) {
+      res.status(400).json({ error: "Invalid delivery" });
+      return;
+    }
+    try {
+      const ball = await ingestBall(pool, req.params.id as string, delivery ?? simulateDelivery, publish);
+      res.status(201).json({ ball });
+    } catch (error) {
+      if (!(error instanceof MatchNotFoundError)) throw error;
+      res.status(404).json({ error: "Match not found" });
+    }
   });
 
   return router;
