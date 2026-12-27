@@ -15,7 +15,7 @@ export async function startServer() {
   const app = createApp(pool, {
     jwtSecret,
     corsOrigin: process.env.CORS_ORIGIN,
-    publish: (ball) => hub.publish(ball),
+    publish: (ball, leaderboard) => hub.publish(ball, leaderboard),
   });
   const server = createServer(app);
   const hub = attachHub(server, pool);

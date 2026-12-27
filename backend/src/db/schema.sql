@@ -41,3 +41,18 @@ CREATE TABLE IF NOT EXISTS users (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS predictions (
+  id uuid PRIMARY KEY,
+  match_id text NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  cycle integer NOT NULL CHECK (cycle >= 1),
+  innings integer NOT NULL CHECK (innings IN (1, 2)),
+  over_number integer NOT NULL CHECK (over_number BETWEEN 0 AND 19),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bucket text NOT NULL CHECK (bucket IN ('0-5', '6-10', '11+')),
+  points integer NOT NULL DEFAULT 0 CHECK (points IN (0, 3, 10)),
+  scored_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (match_id, cycle, innings, over_number, user_id)
+);

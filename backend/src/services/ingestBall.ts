@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { withTransaction } from "../config/db.ts";
 import { ballColumns, matchColumns } from "../db/columns.ts";
 import type { Ball, Delivery, Match } from "../types.ts";
+import { scoreCompletedOver, type LeaderboardUpdate } from "./scorePredictions.ts";
 import { computeScoreboard } from "./computeScoreboard.ts";
 
 const MAX_LEGAL_BALLS = 120;
@@ -20,7 +21,7 @@ export function nextDeliveryPosition(cycle: number, balls: readonly Ball[]) {
 
 export class MatchNotFoundError extends Error {}
 
-export type BallPublisher = (ball: Ball) => void;
+export type BallPublisher = (ball: Ball, leaderboard?: LeaderboardUpdate) => void;
 
 export async function ingestBall(
   pool: Pool,
@@ -28,7 +29,7 @@ export async function ingestBall(
   nextDelivery: Delivery | ((inningsBalls: readonly Ball[]) => Delivery),
   publish?: BallPublisher,
 ): Promise<Ball> {
-  const committed = await withTransaction(pool, async (client) => {
+  const { ball, leaderboard } = await withTransaction(pool, async (client) => {
     const { rows: [match] } = await client.query<Match>(
       `SELECT ${matchColumns} FROM matches WHERE id = $1 FOR UPDATE`, [matchId],
     );
@@ -50,8 +51,9 @@ export async function ingestBall(
       RETURNING ${ballColumns}
     `, [matchId, seq, cycle, innings, Math.floor(legalBalls / 6), (legalBalls % 6) + 1,
       delivery.batRuns, delivery.extras, delivery.extraType, delivery.dismissal]);
-    return ball;
+    const leaderboard = await scoreCompletedOver(client, ball, activeBalls);
+    return { ball, leaderboard };
   });
-  publish?.(committed);
-  return committed;
+  publish?.(ball, leaderboard);
+  return ball;
 }

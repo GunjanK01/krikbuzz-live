@@ -15,6 +15,10 @@ export class DeliveryStream {
     readonly closeForBacklog: () => void = () => {},
   ) {}
 
+  get isLive() {
+    return !this.replaying;
+  }
+
   get lastSeq() {
     return this.cursor;
   }

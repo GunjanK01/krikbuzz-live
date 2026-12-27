@@ -7,8 +7,10 @@ import type { Session } from "@/lib/types";
 const button = "rounded-lg bg-emerald-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60";
 const input = "rounded-lg border border-stone-400 bg-white px-3 py-2";
 
-export function Account() {
-  const [session, setSession] = useState<Session | null>(null);
+export function Account({ session, setSession }: {
+  session: Session | null;
+  setSession: (session: Session | null) => void;
+}) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");

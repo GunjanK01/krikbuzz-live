@@ -28,6 +28,7 @@ function connect(client) {
   socket.on("message", (raw) => {
     try {
       const message = JSON.parse(raw.toString());
+      if (message.type === "leaderboard") return;
       if (message.type === "ready") {
         assert.equal(message.seq, client.cursor, `Client ${client.id} ready cursor`);
         client.ready = true;

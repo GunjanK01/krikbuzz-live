@@ -6,6 +6,7 @@ import { requireRole } from "../auth/auth.ts";
 import { parseDelivery } from "../services/deliveryInput.ts";
 import { ingestBall, MatchNotFoundError, type BallPublisher } from "../services/ingestBall.ts";
 import { simulateDelivery } from "../services/simulator.ts";
+import { predictionsRouter } from "./predictions.ts";
 import type { Ball, Match } from "../types.ts";
 
 export function matchesRouter(pool: Pool, requireAuth: RequestHandler, publish?: BallPublisher) {
@@ -74,5 +75,6 @@ export function matchesRouter(pool: Pool, requireAuth: RequestHandler, publish?:
     }
   });
 
+  router.use(predictionsRouter(pool, requireAuth));
   return router;
 }
