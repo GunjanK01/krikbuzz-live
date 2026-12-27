@@ -4,13 +4,19 @@ import type { Pool } from "pg";
 import { createAuth } from "./auth/auth.ts";
 import { authRouter } from "./routes/auth.ts";
 import type { BallPublisher } from "./services/ingestBall.ts";
+import { LlmError } from "./services/llmClient.ts";
+import type { ChatOptions } from "./routes/chat.ts";
 import { matchesRouter } from "./routes/matches.ts";
 
-export function createApp(pool: Pool, options: { jwtSecret: string; corsOrigin?: string; publish?: BallPublisher }) {
+export function createApp(pool: Pool, options: {
+  jwtSecret: string;
+  corsOrigin?: string;
+  publish?: BallPublisher;
+} & Partial<ChatOptions>) {
   const auth = createAuth(pool, options.jwtSecret);
   const origins = (options.corsOrigin?.trim() || "http://localhost:3000").split(",").map((origin) => origin.trim()).filter(Boolean);
   const app = express();
-  app.use(cors({ origin: origins }));
+  app.use(cors({ origin: origins, exposedHeaders: ["Retry-After"] }));
 
   app.get("/", (_req, res) => {
     res.json({ name: "Krikbuzz Live API, gonna solve this assignment greatly and learn too ✨" });
@@ -19,7 +25,12 @@ export function createApp(pool: Pool, options: { jwtSecret: string; corsOrigin?:
     res.json({ status: "ok" });
   });
   app.use("/api/auth", authRouter(pool, auth.issueToken));
-  app.use("/api/matches", matchesRouter(pool, auth.requireAuth, options.publish));
+  app.use("/api/matches", matchesRouter(pool, auth.requireAuth, {
+    publish: options.publish,
+    publishChat: options.publishChat,
+    now: options.now,
+    moderate: options.moderate ?? (async () => { throw new LlmError("configuration"); }),
+  }));
 
   const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     if (res.headersSent) return next(error);

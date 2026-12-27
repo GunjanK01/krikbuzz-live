@@ -45,6 +45,14 @@ Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally, then run `npm run admin:seed` fr
 - `POST /api/matches/:id/predictions` requires a Bearer token and accepts `{ innings, over, bucket }`. The API uses zero-based over indices (0–19). A successful submission returns `{ cycle, prediction }` with HTTP 201. The first delivery, including a wide or no-ball, locks the over.
 - `GET /api/matches/:id/predictions/me` requires a Bearer token and returns `{ matchId, cycle, predictions }`.
 - `GET /api/matches/:id/leaderboard` is public and returns `{ matchId, cycle, leaderboard }`. It ranks scored predictions by total points, then name and user ID. A live `type: "leaderboard"` frame prompts a refresh and carries no ball cursor.
+- `GET /api/matches/:id/chat?limit=50` is public and returns `{ messages }` from oldest to newest. The maximum limit is 100.
+- `POST /api/matches/:id/chat` requires a Bearer token and accepts `{ text }`. Accepted messages are stored, sent to live spectators in the same match as `type: "chat"` frames, and returned as `{ message }` with HTTP 201. Chat history spans cycles.
+
+## Chat moderation
+
+Set `LLM_BASE_URL` to an OpenAI-compatible API base such as `https://api.groq.com/openai/v1`, set `LLM_API_KEY` to your provider key, and set `LLM_MODEL` to your provider's model ID. The client appends `/chat/completions`. Missing settings and provider failures keep the scoreboard and history available and make posting return HTTP 503.
+
+Chat allows five attempts per user in a sliding ten-second window, including moderation rejections and provider failures. This limiter is in memory per backend instance. V7 moves the state to Redis. Excess attempts return HTTP 429 with `Retry-After` in seconds. Moderation rejection returns HTTP 422.
 
 ## Verification
 
@@ -58,7 +66,7 @@ npm run db:setup -- --test
 npm run test:integration
 ```
 
-Set `TEST_DATABASE_URL` to a dedicated Neon test branch before running test setup or integration. The suites initialize the schema idempotently and clean up their uniquely named test matches and users. They cover V1 scoring and persistence, V2 authentication and replay, and V3 prediction locking, scoring, and cycle isolation.
+Set `TEST_DATABASE_URL` to a dedicated Neon test branch before running test setup or integration. The suites initialize the schema idempotently and clean up their uniquely named test matches and users. They cover V1 scoring and persistence, V2 authentication and replay, V3 prediction locking, scoring, and cycle isolation, and V4 chat with mocked moderation.
 
 With the local backend running, run the 50-client fan-out and reconnect check from `backend/`:
 

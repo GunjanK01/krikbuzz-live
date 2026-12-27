@@ -74,3 +74,18 @@ export interface LeaderboardUpdate {
   matchId: string;
   cycle: number;
 }
+
+export interface ChatMessage {
+  id: string;
+  matchId: string;
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ChatUpdate {
+  type: "chat";
+  matchId: string;
+  message: ChatMessage;
+}

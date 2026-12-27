@@ -1,15 +1,30 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { demoSocketUrl, getDemoBalls, getDemoMatch } from "./api";
 import { applyDelivery } from "./liveScore";
-import type { Ball, LeaderboardUpdate, LiveBall, Match } from "./types";
+import type { Ball, ChatMessage, ChatUpdate, LeaderboardUpdate, LiveBall, Match } from "./types";
 
 const FEED_SIZE = 30;
+const CHAT_SIZE = 100;
+
+function compareChat(a: ChatMessage, b: ChatMessage) {
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  return a.id === b.id ? 0 : a.id < b.id ? -1 : 1;
+}
 type Status = "loading" | "connecting" | "live" | "reconnecting" | "empty" | "error";
 
 export function useDemoFeed(refresh: number) {
   const [view, setView] = useState<{ match: Match; balls: Ball[] } | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [leaderboardRevision, setLeaderboardRevision] = useState(0);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatRevision, setChatRevision] = useState(0);
+  const mergeChat = useCallback((messages: readonly ChatMessage[]) => {
+    setChatMessages((previous) => {
+      const byId = new Map(previous.map((message) => [message.id, message]));
+      for (const message of messages) byId.set(message.id, message);
+      return [...byId.values()].sort(compareChat).slice(-CHAT_SIZE);
+    });
+  }, []);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -43,11 +58,16 @@ export function useDemoFeed(refresh: number) {
       connection.onmessage = (event) => {
         if (controller.signal.aborted || socket !== connection || !snapshot) return;
         try {
-          const message: LiveBall | LeaderboardUpdate | { type: "ready"; seq: number } = JSON.parse(event.data);
+          const message: LiveBall | LeaderboardUpdate | ChatUpdate | { type: "ready"; seq: number } = JSON.parse(event.data);
           if (message.type === "ready") {
             attempt = 0;
             setStatus("live");
+            setChatRevision((value) => value + 1);
             setLeaderboardRevision((value) => value + 1);
+            return;
+          }
+          if (message.type === "chat") {
+            if (message.matchId === snapshot.id && message.message.matchId === snapshot.id) mergeChat([message.message]);
             return;
           }
           if (message.type === "leaderboard") {
@@ -104,7 +124,7 @@ export function useDemoFeed(refresh: number) {
       clearTimeout(retry);
       socket?.close();
     };
-  }, [refresh]);
+  }, [refresh, mergeChat]);
 
-  return { view, status, error, leaderboardRevision };
+  return { view, status, error, leaderboardRevision, chatMessages, chatRevision, mergeChat };
 }

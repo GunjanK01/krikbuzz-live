@@ -6,10 +6,11 @@ import { requireRole } from "../auth/auth.ts";
 import { parseDelivery } from "../services/deliveryInput.ts";
 import { ingestBall, MatchNotFoundError, type BallPublisher } from "../services/ingestBall.ts";
 import { simulateDelivery } from "../services/simulator.ts";
+import { chatRouter, type ChatOptions } from "./chat.ts";
 import { predictionsRouter } from "./predictions.ts";
 import type { Ball, Match } from "../types.ts";
 
-export function matchesRouter(pool: Pool, requireAuth: RequestHandler, publish?: BallPublisher) {
+export function matchesRouter(pool: Pool, requireAuth: RequestHandler, options: ChatOptions & { publish?: BallPublisher }) {
   const router = Router();
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -67,7 +68,7 @@ export function matchesRouter(pool: Pool, requireAuth: RequestHandler, publish?:
       return;
     }
     try {
-      const ball = await ingestBall(pool, req.params.id as string, delivery ?? simulateDelivery, publish);
+      const ball = await ingestBall(pool, req.params.id as string, delivery ?? simulateDelivery, options.publish);
       res.status(201).json({ ball });
     } catch (error) {
       if (!(error instanceof MatchNotFoundError)) throw error;
@@ -76,5 +77,6 @@ export function matchesRouter(pool: Pool, requireAuth: RequestHandler, publish?:
   });
 
   router.use(predictionsRouter(pool, requireAuth));
+  router.use(chatRouter(pool, requireAuth, options));
   return router;
 }

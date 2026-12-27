@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/computeScoreboard.test.ts tests/ingestBall.test.ts tests/auth.test.ts tests/deliveryStream.test.ts tests/predictionRules.test.ts",
+    "test": "node --import tsx --test tests/computeScoreboard.test.ts tests/ingestBall.test.ts tests/auth.test.ts tests/deliveryStream.test.ts tests/predictionRules.test.ts tests/chatRules.test.ts tests/llmClient.test.ts",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test:integration": "node --import tsx --test --test-concurrency=1 tests/matches.test.ts tests/predictions.test.ts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/matches.test.ts tests/predictions.test.ts tests/chat.test.ts",
     "db:setup": "node --import tsx src/db/setup.ts",
     "admin:seed": "node --import tsx src/db/seedAdmin.ts"
   },
