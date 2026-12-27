@@ -7,6 +7,7 @@ A mobile-first cricket match centre with a continuously simulated India vs Austr
 - [Frontend on Vercel](https://krikbuzz-live-bay-sigma.vercel.app)
 - [Backend on Render](https://krikbuzz-live-backend-d0u8.onrender.com)
 - WebSocket endpoint `wss://krikbuzz-live-backend-d0u8.onrender.com/ws`
+- [System Architecture & Trade-offs](./ARCHITECTURE.md)
 
 ## Verified Performance (Deployed 50-Client Load Test)
 
@@ -20,17 +21,39 @@ node scripts/load-test-ws.mjs wss://krikbuzz-live-backend-d0u8.onrender.com/ws h
 
 The run recorded **0 ordering errors** and met the **< 1000 ms** delivery target.
 
-## Assignment Requirements (M1–M7)
+## Test Logins
 
-| Requirement | Krikbuzz Live |
-| --- | --- |
-| M1 · Auth and roles | Signup and login issue Bearer tokens. The server checks the current role and reserves manual simulation for admins. |
-| M2 · Live feed | PostgreSQL stores every delivery by increasing sequence. The score counts runs, wickets, legal overs and run rate from persisted deliveries. |
-| M3 · Realtime | Spectators reconnect with their last cursor. The server replays the missing range before switching them back to live delivery. |
-| M4 · Predictions | One bucket per user per over. The opening delivery locks the over and the sixth legal ball awards 10, 3 or 0 points. The leaderboard updates live. |
-| M5 · Fan chat | Per-match chat persists approved messages, limits posting to five attempts per ten seconds, and rejects abuse with HTTP 422. |
-| M6 · Grounded AI | Commentary follows the committed ball asynchronously. Ask uses verified active-cycle facts and refuses questions that require unrecorded information. |
-| M7 · Product quality | Responsive match centre with a sticky score, accessible forms, keyboard controls, readable scores, and loading, empty and error states. |
+- **Spectator (no login needed):** Scoreboard, ball feed, leaderboard, chat history, Ask the Match, and live WebSocket updates all work signed out.
+- **Fan account:** Click **Sign in → Create an account** in the live UI (or `POST /api/auth/signup`) to create a fresh `fan` account immediately (password must be ≥ 8 characters).
+- **Admin account:** No admin credentials are committed to this repository. Admin access is provisioned privately via `ADMIN_EMAIL` and `ADMIN_PASSWORD` using `npm run admin:seed` (locally) or `node dist/db/seedAdmin.js` (production). Public signup always forces `role: "fan"`.
+
+## Feature Status
+
+| Area | Status | Notes |
+| :--- | :---: | :--- |
+| **M1 · Auth and roles** | ✅ Complete | Signup/login with bcrypt (cost 12, 72-byte cap, 8-char signup min), `HS256` JWT, fresh Postgres role lookup, admin-only `/simulate`. |
+| **M2 · Live feed & data model** | ✅ Complete | PostgreSQL `matches` + `balls`, `FOR UPDATE` transactional `seq`, monotonic `seq` across `cycle` rollovers, legal-ball overs/RR/wickets, 2.5s looping `demo` simulator. |
+| **M3 · Realtime & replay** | ✅ Complete | Native `ws` fan-out, replay-before-live buffer, heartbeats, verified live (**50 clients, 10 reconnects, 70 ms max, 0 gaps/duplicates**). |
+| **M4 · Predictions & leaderboard** | ✅ Complete | `FOR SHARE` lock, unique `(match, cycle, innings, over, user)`, locks on opening delivery (incl. wide/no-ball), 10/3/0 scoring on 6th legal ball, live WS refresh. |
+| **M5 · Fan chat** | ✅ Complete | Persisted per-match history (spans cycles), synchronous 5/10s rate limit (`429` + `Retry-After`), fail-closed AI moderation (`422` / `503`). |
+| **M6 · Grounded AI** | ✅ Complete* | Ask the Match uses active-cycle stats + `verifiedSentences` + numeric validation + fixed refusal. Commentary runs asynchronously post-broadcast with fallback (*production currently runs `COMMENTARY_ENABLED=false` to preserve Groq's 100 RPD free-tier quota for Chat moderation & Ask). |
+| **M7 · Product quality** | ✅ Complete | Dark stadium mobile-first UI (360–390px + 2-column desktop), loading/empty/error states, keyboard focus, `sr-only` scores, `aria-live`, `sessionStorage` tab login, unit/integration/contract tests. |
+| **G1 · Redis multi-instance WS** | ⏭ Not built | Documented in [ARCHITECTURE.md](./ARCHITECTURE.md#trade-offs--scale-limits) (single instance runs `demo`). |
+| **G2 · AI innings summary** | ⏭ Not built | Optional good-to-have deferred. |
+| **Bonus (Push / PWA / Voice)** | ⏭ Not built | Optional bonuses deferred. |
+
+## AI Usage Log
+
+This project was built incrementally across V1–V6 plus a UI polish pass with AI coding assistants (Codex for implementation drafts and Antigravity for read-only code reviews, debugging, and documentation):
+
+- **Design & implementation:** Used Codex to implement versioned increments from `notes/roadmap.md` (`backend/` V1–V6 foundation, auth/WS, predictions, chat/moderation, grounded AI, contract tests, and `frontend/` dark-stadium UI redesign).
+- **Review & debugging:** Performed read-only line-by-line code audits after every version covering SQL locking (`FOR UPDATE`/`FOR SHARE`), `seq` monotonicity, replay race conditions, CORS/proxy hardening, password/JWT security, and rate-limit behavior.
+- **Real production issues caught & fixed manually:**
+  1. Diagnosed **duplicate React keys** (`demo:29`) across sibling sidebar panels during UI polish and prefixed keys cleanly in `frontend/src/app/page.tsx`.
+  2. Diagnosed **Groq 100 RPD `429` quota exhaustion** caused by 24/7 background commentary; switched `LLM_MODEL` to `openai/gpt-oss-120b` and set `COMMENTARY_ENABLED=false` on Render to protect Chat moderation and Ask.
+  3. Diagnosed **live score freezes** caused by running a local backend and Render simultaneously against the same Neon `demo` row (alternating `seq` writes with no Redis pub/sub); stopped the duplicate local simulator.
+  4. Added `sessionStorage` persistence via `useSyncExternalStore` so tab reloads preserve login without React hydration or lint errors.
+- **Verification run:** 40 backend unit tests, compiled build, frontend `tsc --noEmit` + `eslint`, and the live deployed 50-client WebSocket load test (`70 ms` max latency, `0` gaps/duplicates).
 
 ## Architecture & Key Engineering Choices
 
