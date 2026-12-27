@@ -85,6 +85,7 @@ test("V1 API exposes stored deliveries in order and scopes scoring to the curren
   const password = "test-only password";
   assert.equal((await post(simulatePath)).status, 401);
   assert.equal((await post("/api/auth/signup", { email, password: "é".repeat(37), name: "Test Fan" })).status, 400);
+  assert.equal((await post("/api/auth/signup", { email, password: "short", name: "Test Fan" })).status, 400);
   const created = await post("/api/auth/signup", { email: ` ${email.toUpperCase()} `, password, name: "Test Fan", role: "admin" });
   assert.equal(created.status, 201);
   const { user } = await created.json();

@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import type { Pool } from "pg";
 import type { Request, Response } from "express";
 import { createAuth, requireRole, type User } from "../src/auth/auth.ts";
-import { normalizeEmail, validPassword } from "../src/auth/credentials.ts";
+import { normalizeEmail, validPassword, validSignupPassword } from "../src/auth/credentials.ts";
 import { parseDelivery } from "../src/services/deliveryInput.ts";
 import { getTestDatabaseUrl } from "../src/config/testDatabase.ts";
 
@@ -14,6 +14,13 @@ test("normalizes email and bounds bcrypt passwords by UTF-8 bytes", () => {
   assert.equal(normalizeEmail("broken@"), null);
   assert.equal(validPassword("é".repeat(36)), true);
   assert.equal(validPassword("é".repeat(37)), false);
+  assert.equal(validPassword("short"), true);
+  assert.equal(validSignupPassword(""), false);
+  assert.equal(validSignupPassword("1234567"), false);
+  assert.equal(validSignupPassword("12345678"), true);
+  assert.equal(validSignupPassword("🔒".repeat(7)), false);
+  assert.equal(validSignupPassword("é".repeat(36)), true);
+  assert.equal(validSignupPassword("é".repeat(37)), false);
 });
 
 test("Bearer token verification requires an HS256 signature, UUID subject, and unexpired expiry", () => {

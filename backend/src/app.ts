@@ -8,7 +8,7 @@ import { matchesRouter } from "./routes/matches.ts";
 
 export function createApp(pool: Pool, options: { jwtSecret: string; corsOrigin?: string; publish?: BallPublisher }) {
   const auth = createAuth(pool, options.jwtSecret);
-  const origins = (options.corsOrigin ?? "http://localhost:3000").split(",").map((origin) => origin.trim()).filter(Boolean);
+  const origins = (options.corsOrigin?.trim() || "http://localhost:3000").split(",").map((origin) => origin.trim()).filter(Boolean);
   const app = express();
   app.use(cors({ origin: origins }));
 
@@ -23,7 +23,7 @@ export function createApp(pool: Pool, options: { jwtSecret: string; corsOrigin?:
 
   const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     if (res.headersSent) return next(error);
-    if (error.status === 400) {
+    if (error?.status === 400) {
       res.status(400).json({ error: "Invalid request" });
       return;
     }

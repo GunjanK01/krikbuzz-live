@@ -30,9 +30,12 @@ async function post<T>(path: string, body: object, token?: string): Promise<T> {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || `API returned ${response.status}`);
-  return result;
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    const message = typeof result?.error === "string" ? result.error.trim() : "";
+    throw new Error(message || `Request failed (${response.status})`);
+  }
+  return response.json();
 }
 
 export function authenticate(mode: "login" | "signup", credentials: { email: string; password: string; name?: string }) {

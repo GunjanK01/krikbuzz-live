@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { json, Router } from "express";
 import type { Pool } from "pg";
 import { type User, userColumns } from "../auth/auth.ts";
-import { normalizeEmail, validPassword } from "../auth/credentials.ts";
+import { normalizeEmail, validPassword, validSignupPassword } from "../auth/credentials.ts";
 
 const COST = 12;
 // A missing account still goes through a bcrypt comparison.
@@ -22,8 +22,8 @@ export function authRouter(pool: Pool, issueToken: (user: User) => string) {
     const email = normalizeEmail(req.body?.email);
     const password: unknown = req.body?.password;
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
-    if (!email || !validPassword(password) || !name || name.length > 100) {
-      res.status(400).json({ error: "Enter a valid email, name (up to 100 characters), and password (up to 72 UTF-8 bytes)." });
+    if (!email || !validSignupPassword(password) || !name || name.length > 100) {
+      res.status(400).json({ error: "Enter a valid email, name (up to 100 characters), and password (at least 8 characters and up to 72 UTF-8 bytes)." });
       return;
     }
     const { rows: [user] } = await pool.query<User>(

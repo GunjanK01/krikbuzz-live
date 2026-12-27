@@ -7,3 +7,7 @@ export function normalizeEmail(value: unknown): string | null {
 export function validPassword(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && Buffer.byteLength(value, "utf8") <= 72;
 }
+
+export function validSignupPassword(value: unknown): value is string {
+  return validPassword(value) && [...value].length >= 8;
+}

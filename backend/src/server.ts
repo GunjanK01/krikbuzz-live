@@ -51,6 +51,7 @@ export async function startServer() {
     const serverClosed = new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     });
+    server.closeIdleConnections?.();
     try {
       const results = await Promise.allSettled([pendingDelivery, hubClosed, serverClosed]);
       for (const result of results) if (result.status === "rejected") throw result.reason;
