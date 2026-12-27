@@ -1,8 +1,68 @@
 @import "tailwindcss";
 
+@theme {
+  --color-canvas: #0b1014;
+  --color-panel: #121820;
+  --color-raised: #151c25;
+  --color-edge: #24303f;
+  --color-line: #43546a;
+  --color-ink: #f2f5f8;
+  --color-muted: #a8b6c7;
+  --color-lime-live: #c5f82a;
+  --color-sky-live: #38bdf8;
+  --color-gold: #f59e0b;
+  --color-rose-live: #f43f5e;
+}
+
+html { color-scheme: dark; }
 body {
   min-height: 100vh;
-  background: #f5f5f4;
-  color: #1c1917;
+  background: var(--color-canvas);
+  color: var(--color-ink);
   font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .card { @apply min-w-0 rounded-xl border border-edge bg-panel; }
+  .card-pad { @apply p-4 sm:p-5; }
+  .card-title { @apply text-lg font-bold tracking-tight; }
+  .eyebrow { @apply text-[0.68rem] font-bold tracking-[0.16em] uppercase text-muted; }
+  .button {
+    @apply inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-sm font-semibold text-ink;
+  }
+  .button:hover:not(:disabled) { @apply border-muted bg-edge; }
+  .button:disabled { opacity: .54; }
+  .button-primary { @apply border-lime-live bg-lime-live font-bold text-canvas; }
+  .button-primary:hover:not(:disabled) { @apply border-[#dbff76] bg-[#dbff76]; }
+  .button[aria-pressed="true"] { @apply border-lime-live bg-lime-live/10 text-lime-live; }
+  .field { @apply min-h-11 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 py-2 text-ink placeholder:text-muted; }
+  .pill { @apply inline-flex min-w-0 items-center gap-1.5 rounded-full border border-edge bg-raised px-2.5 py-1 text-xs font-bold; }
+  .score-hero {
+    background:
+      linear-gradient(#a4bfb50a 1px, transparent 1px),
+      linear-gradient(90deg, #a4bfb50a 1px, transparent 1px),
+      radial-gradient(ellipse at 2% 8%, #17392c 0%, #101a1c 47%, #121820 78%);
+    background-size: 24px 24px, 24px 24px, 100% 100%;
+  }
+  .score-flash { animation: score-flash 420ms ease-out both; }
+  .arrival { animation: arrival 200ms ease-out both; }
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: live-pulse 1.9s ease-out infinite;
+  }
+}
+
+:focus-visible { outline: 2px solid var(--color-lime-live); outline-offset: 3px; }
+.account-dialog::backdrop { background: rgb(3 7 11 / 80%); }
+@keyframes score-flash { from { opacity: .68; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@keyframes arrival { from { opacity: .4; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes live-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(2.3); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .score-flash, .arrival, .live-dot::after { animation: none; }
 }

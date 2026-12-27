@@ -1,16 +1,13 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { authenticate, simulateDemo } from "@/lib/api";
+import { authenticate } from "@/lib/api";
 import type { Session } from "@/lib/types";
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950";
-const button = `rounded-lg bg-emerald-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60 ${focus}`;
-const input = `w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2 ${focus}`;
-
-export function Account({ session, setSession }: {
+export function Account({ session, setSession, close }: {
   session: Session | null;
   setSession: (session: Session | null) => void;
+  close: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [busy, setBusy] = useState(false);
@@ -30,6 +27,7 @@ export function Account({ session, setSession }: {
         password: String(data.get("password")),
         ...(mode === "signup" ? { name: String(data.get("name")) } : {}),
       }));
+      close();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not sign in");
     } finally {
@@ -37,49 +35,35 @@ export function Account({ session, setSession }: {
     }
   }
 
-  async function simulate() {
-    if (!session) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      await simulateDemo(session.token);
-      setMessage("Delivery simulated.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not simulate a delivery");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <section aria-labelledby="account-heading" className="rounded-2xl border border-stone-200 bg-white p-5">
-      <h2 id="account-heading" className="text-lg font-semibold">{session ? "Account" : mode === "login" ? "Log in" : "Sign up"}</h2>
+    <div className="card-pad">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="account-heading" className="card-title">{session ? "Account" : mode === "login" ? "Sign in" : "Sign up"}</h2>
+        <button type="button" className="button size-11" onClick={close} aria-label="Close account">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
       {session ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p className="min-w-0 wrap-anywhere">{session.user.name}</p>
-          <button type="button" className={button} disabled={busy} onClick={() => { setSession(null); setMessage(""); }}>Log out</button>
-          {session.user.role === "admin" && (
-            <button type="button" className={button} disabled={busy} onClick={() => void simulate()}>
-              {busy ? "Simulating…" : "Simulate delivery"}
-            </button>
-          )}
+          <button type="button" className="button" onClick={() => { setSession(null); close(); }}>Log out</button>
         </div>
       ) : (
-        <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2" aria-busy={busy}>
+        <form onSubmit={submit} className="mt-4 grid gap-3" aria-busy={busy}>
           {mode === "signup" && (
             <label className="grid gap-1 text-sm">Name
-              <input className={input} name="name" autoComplete="name" required maxLength={100} />
+              <input className="field" name="name" autoComplete="name" required maxLength={100} />
             </label>
           )}
           <label className="grid gap-1 text-sm">Email
-            <input className={input} name="email" type="email" autoComplete="email" required maxLength={254} />
+            <input className="field" name="email" type="email" autoComplete="email" required maxLength={254} />
           </label>
           <div className="grid gap-1 text-sm">
             <label htmlFor={passwordId}>Password</label>
             <div className="relative">
               <input
                 id={passwordId}
-                className={`${input} pr-12`}
+                className="field pr-12"
                 key={mode}
                 name="password"
                 type={showPassword ? "text" : "password"}
@@ -91,7 +75,7 @@ export function Account({ session, setSession }: {
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((visible) => !visible)}
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-stone-700 focus-visible:outline-2 focus-visible:outline-emerald-950 focus-visible:-outline-offset-2"
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-muted focus-visible:-outline-offset-2"
               >
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   {showPassword ? (
@@ -108,9 +92,9 @@ export function Account({ session, setSession }: {
               </button>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3 sm:col-span-2">
-            <button type="submit" className={button} disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}</button>
-            <button type="button" className={`rounded-lg px-2 text-sm font-medium underline ${focus}`} disabled={busy} onClick={() => {
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="button button-primary" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}</button>
+            <button type="button" className="button" disabled={busy} onClick={() => {
               setShowPassword(false);
               setMode(mode === "login" ? "signup" : "login");
               setMessage("");
@@ -118,7 +102,7 @@ export function Account({ session, setSession }: {
           </div>
         </form>
       )}
-      <p role="status" className="text-sm text-stone-700 empty:hidden mt-3">{message}</p>
-    </section>
+      <p role="status" className="mt-3 wrap-anywhere text-sm text-rose-200 empty:hidden">{message}</p>
+    </div>
   );
 }

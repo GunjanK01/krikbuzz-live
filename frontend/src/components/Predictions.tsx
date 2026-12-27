@@ -6,7 +6,7 @@ import { useCycleData } from "@/lib/useCycleData";
 const runBuckets: RunsBucket[] = ["0-5", "6-10", "11+"];
 const targets: PredictionTarget[] = ([1, 2] as const).flatMap((innings) =>
   Array.from({ length: 20 }, (_, over) => ({ innings, over })));
-const control = "min-w-0 max-w-full rounded-lg border border-stone-400 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950";
+const control = "field max-w-full text-sm";
 
 function inningsFinished(match: Match, innings: number) {
   const score = match.scoreboard.find((entry) => entry.innings === innings);
@@ -61,11 +61,11 @@ export function Predictions({ match, recent, token, live, revision }: {
   }
 
   return (
-    <section aria-labelledby="predictions-heading" className="rounded-2xl border border-stone-200 bg-white p-5">
-      <h2 id="predictions-heading" className="text-lg font-semibold">Over predictions</h2>
+    <section id="predictions" aria-labelledby="predictions-heading" className="card card-pad scroll-mt-36">
+      <h2 id="predictions-heading" className="card-title">Over predictions</h2>
       {token ? (
         <>
-          <form onSubmit={submit} aria-busy={busy} className="mt-3 grid gap-3 sm:grid-cols-2">
+          <form onSubmit={submit} aria-busy={busy} className="mt-3 grid min-w-0 gap-3">
             <label className="grid gap-1 text-sm">Target over
               <select className={control} value={index} disabled={busy} onChange={(event) => {
                 setSelectedIndex(Number(event.target.value));
@@ -76,41 +76,50 @@ export function Predictions({ match, recent, token, live, revision }: {
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-sm">Runs in the over
-              <select className={control} value={bucket} disabled={busy} onChange={(event) => setBucket(event.target.value as RunsBucket)}>
-                {runBuckets.map((value) => <option key={value}>{value}</option>)}
-              </select>
-            </label>
-            <p role="status" className="text-sm sm:col-span-2">
-              {alreadyPredicted ? "Prediction submitted for this over." : open[index] ? "Predictions open." : "Predictions locked."}
-              {!live && " Waiting for live updates."}
-            </p>
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-medium">Runs in the over</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {runBuckets.map((value) => (
+                  <button type="button" className="button" key={value} aria-pressed={bucket === value} disabled={busy}
+                    onClick={() => setBucket(value)}>{value}</button>
+                ))}
+              </div>
+            </fieldset>
+            <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span className={`pill ${open[index] && !alreadyPredicted ? "text-lime-live" : "text-amber-200"}`}>
+                {alreadyPredicted ? "Submitted" : open[index] ? "Open" : "Locked"}
+              </span>
+              {!live && <span>Waiting for live updates.</span>}
+            </div>
             <button type="submit" disabled={busy || !live || !open[index] || alreadyPredicted || !data}
-              className="justify-self-start rounded-lg bg-emerald-950 px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950 disabled:opacity-60">
-              {busy ? "Saving…" : "Submit prediction"}
+              className="button button-primary w-full">
+              {busy ? "Saving…" : "Lock my prediction"}
             </button>
-            <p aria-live="polite" className="text-sm empty:hidden sm:col-span-2">{message}</p>
+            <p aria-live="polite" className="wrap-anywhere text-sm text-muted empty:hidden">{message}</p>
           </form>
-          <h3 className="mt-5 font-semibold">Your predictions</h3>
-          <div aria-live="polite" className="mt-2 text-sm">
+          <h3 className="mt-5 border-t border-edge pt-4 text-sm font-bold">Your predictions</h3>
+          <div aria-live="polite" className="mt-2 wrap-anywhere text-sm text-muted">
             {error && <p>{error}</p>}
             {!data && !error && <p>Loading predictions…</p>}
             {data?.predictions.length === 0 && <p>No predictions for this match yet.</p>}
             {!!data?.predictions.length && (
-              <ul className="divide-y divide-stone-200">
+              <ul className="divide-y divide-edge">
                 {data.predictions.map((prediction) => (
-                  <li key={prediction.id} className="flex flex-wrap justify-between gap-x-3 py-2">
+                  <li key={prediction.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                     <span>{targetLabel(prediction)} · {prediction.bucket} runs</span>
-                    <span>{prediction.scoredAt ? `${prediction.points} pts` :
-                      inningsFinished(match, prediction.innings) ? "Unscored" : "Pending"}</span>
+                    <span className={`pill ${prediction.scoredAt && prediction.points === 10 ? "text-lime-live" :
+                      prediction.scoredAt && prediction.points === 3 ? "text-amber-200" : "text-muted"}`}>
+                      {prediction.scoredAt ? `${prediction.points > 0 ? "+" : ""}${prediction.points} pts` :
+                        inningsFinished(match, prediction.innings) ? "Unscored" : "Pending"}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-          {error && <button type="button" onClick={reload} className={`mt-2 text-sm ${control}`}>Retry predictions</button>}
+          {error && <button type="button" onClick={reload} className="button mt-2">Retry predictions</button>}
         </>
-      ) : <p className="mt-2 text-sm">Log in to predict an over and see your points.</p>}
+      ) : <p className="mt-2 wrap-anywhere text-sm text-muted">Log in to predict an over and see your points.</p>}
     </section>
   );
 }

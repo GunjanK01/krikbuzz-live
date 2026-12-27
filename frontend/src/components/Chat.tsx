@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, getChat, sendChat } from "@/lib/api";
 import type { ChatMessage, Session } from "@/lib/types";
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950";
-const button = `rounded-lg bg-emerald-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60 ${focus}`;
 const maxLength = 280;
 
 interface ChatProps {
@@ -42,28 +40,33 @@ export function Chat({ matchId, session, messages, revision, mergeChat }: ChatPr
   const history = messages.filter((message) => message.matchId === matchId);
 
   return (
-    <section aria-labelledby="chat-heading" className="rounded-2xl border border-stone-200 bg-white p-5">
-      <h2 id="chat-heading" className="text-lg font-semibold">Fan chat</h2>
-      {!loaded && !error && <p role="status" className="mt-2 text-sm">Loading chat history…</p>}
+    <section id="chat" aria-labelledby="chat-heading" className="card card-pad scroll-mt-36">
+      <h2 id="chat-heading" className="card-title">Fan chat</h2>
+      {!loaded && !error && <p role="status" className="mt-2 text-sm text-muted">Loading chat history…</p>}
       {error && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <p role="status">{error}</p>
-          <button type="button" onClick={() => setRetry((value) => value + 1)} className={button}>Retry history</button>
+          <button type="button" onClick={() => setRetry((value) => value + 1)} className="button">Retry history</button>
         </div>
       )}
-      {loaded && !error && !history.length && <p className="mt-2 text-sm">No messages yet.</p>}
+      {loaded && !error && !history.length && <p className="mt-2 text-sm text-muted">No messages yet.</p>}
       <div ref={logRef} role="log" aria-labelledby="chat-heading" aria-live="polite" aria-relevant="additions text"
-        tabIndex={0} className={`mt-2 max-h-72 overflow-y-auto rounded ${focus}`}
+        tabIndex={0} className="mt-2 max-h-64 overflow-y-auto rounded-lg"
         onScroll={(event) => {
           const log = event.currentTarget;
           followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight <= 24;
         }}>
         {history.length > 0 && (
-          <ol className="divide-y divide-stone-200">
+          <ol className="divide-y divide-edge">
             {history.map((message) => (
-              <li key={message.id} className="py-2 text-sm">
-                <p className="break-words font-semibold">{message.userName}</p>
-                <p className="whitespace-pre-wrap break-words">{message.text}</p>
+              <li key={message.id} className="flex min-w-0 gap-2.5 py-2 text-sm">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-line bg-raised font-bold text-lime-live">
+                  {Array.from(message.userName.trim())[0]?.toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="wrap-anywhere font-semibold">{message.userName}</p>
+                  <p className="wrap-anywhere whitespace-pre-wrap text-muted">{message.text}</p>
+                </div>
               </li>
             ))}
           </ol>
@@ -71,7 +74,7 @@ export function Chat({ matchId, session, messages, revision, mergeChat }: ChatPr
       </div>
       {session ? (
         <Composer key={session.user.id} matchId={matchId} token={session.token} mergeChat={mergeChat} />
-      ) : <p className="mt-3 text-sm">Log in to join the chat.</p>}
+      ) : <p className="mt-3 border-t border-edge pt-3 text-sm text-muted">Log in to join the chat.</p>}
     </section>
   );
 }
@@ -117,18 +120,23 @@ function Composer({ matchId, token, mergeChat }: {
   }
 
   return (
-    <form className="mt-4 space-y-2" aria-busy={submitting} onSubmit={submit}>
+    <form className="mt-4 space-y-2 border-t border-edge pt-3" aria-busy={submitting} onSubmit={submit}>
       <label className="block text-sm font-medium" htmlFor="chat-message">Chat message</label>
       <textarea
         id="chat-message" value={draft} rows={2} maxLength={maxLength} aria-describedby="chat-count"
         onChange={(event) => setDraft(event.target.value)} readOnly={submitting}
-        className={`w-full rounded-lg border border-stone-400 px-3 py-2 text-sm ${focus}`}
+        className="field text-sm"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p id="chat-count" className="text-sm text-stone-600">{draft.length}/{maxLength} characters</p>
-        <button type="submit" disabled={submitting || !draft.trim()} className={button}>{submitting ? "Sending…" : "Send"}</button>
+        <p id="chat-count" className="text-xs text-muted">{draft.length}/{maxLength} characters</p>
+        <button type="submit" disabled={submitting || !draft.trim()} className="button button-primary">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <path d="m22 2-7 20-4-9-9-4 20-7ZM11 13 22 2" />
+          </svg>
+          {submitting ? "Sending…" : "Send"}
+        </button>
       </div>
-      <p role="status" className="text-sm empty:hidden">{feedback}</p>
+      <p role="status" className="wrap-anywhere text-sm text-muted empty:hidden">{feedback}</p>
     </form>
   );
 }
