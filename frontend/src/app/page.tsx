@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AskMatch } from "@/components/AskMatch";
 import { Account } from "@/components/Account";
 import { Chat } from "@/components/Chat";
 import { BallFeed } from "@/components/BallFeed";
@@ -41,6 +42,7 @@ export default function Home() {
       <Account session={session} setSession={setSession} />
       {view && (
         <>
+          <AskMatch key={`${view.match.id}:${view.match.cycle}`} matchId={view.match.id} token={session?.token} />
           <Predictions
             key={`${view.match.id}:${view.match.cycle}:${session?.user.id ?? "guest"}`}
             match={view.match} recent={view.balls} token={session?.token}

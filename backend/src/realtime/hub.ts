@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import type { Pool } from "pg";
 import { WebSocket, WebSocketServer } from "ws";
 import { ballColumns } from "../db/columns.ts";
+import type { CommentaryUpdate } from "../services/commentary.ts";
 import type { BallPublisher } from "../services/ingestBall.ts";
 import { countsAsWicket } from "../services/computeScoreboard.ts";
 import type { Ball, ChatMessage } from "../types.ts";
@@ -112,6 +113,9 @@ export function attachHub(server: Server, pool: Pool) {
     }) satisfies BallPublisher,
     publishChat(message: ChatMessage) {
       sendToLiveRoom(message.matchId, { type: "chat", matchId: message.matchId, message });
+    },
+    publishCommentary(update: CommentaryUpdate) {
+      sendToLiveRoom(update.matchId, { type: "commentary", ...update });
     },
     async close() {
       stopping = true;

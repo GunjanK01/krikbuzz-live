@@ -5,7 +5,7 @@ import type { Ball } from "../src/types.ts";
 
 const dot: Ball = {
   matchId: "demo", seq: 1, cycle: 4, innings: 1, over: 0, ball: 1,
-  batRuns: 0, extras: 0, extraType: null, dismissal: null, createdAt: new Date(),
+  batRuns: 0, extras: 0, extraType: null, dismissal: null, commentary: null, createdAt: new Date(),
 };
 
 test("moves to the next innings after 120 legal balls or ten wickets", () => {

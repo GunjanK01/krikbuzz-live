@@ -18,9 +18,10 @@ export function BallFeed({ balls }: { balls: Ball[] }) {
         <ol className="divide-y divide-stone-200 border-t border-stone-200">
           {balls.map((ball) => (
             <li key={ball.seq} className="flex items-center gap-4 px-5 py-3">
-              <span className="rounded-md bg-stone-100 px-2 py-1 text-sm font-semibold tabular-nums">{ball.over}.{ball.ball}</span>
-              <div>
+              <span className="shrink-0 rounded-md bg-stone-100 px-2 py-1 text-sm font-semibold tabular-nums">{ball.over}.{ball.ball}</span>
+              <div className="min-w-0">
                 <p className="text-sm font-medium">{describeDelivery(ball)}</p>
+                {ball.commentary && <p className="my-1 wrap-anywhere text-sm text-stone-700">{ball.commentary}</p>}
                 <p className="text-xs text-stone-600">Innings {ball.innings} · Delivery {ball.seq}</p>
               </div>
             </li>

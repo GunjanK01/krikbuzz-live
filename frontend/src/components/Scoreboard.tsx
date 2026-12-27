@@ -14,8 +14,9 @@ export function Scoreboard({ match }: { match: Match }) {
             </p>
             {score.innings <= match.innings ? (
               <>
-                <p className="my-2 text-3xl font-semibold tabular-nums" aria-label={`${score.runs} runs for ${score.wickets} wickets`}>
-                  {score.runs}/{score.wickets}
+                <p className="my-2 text-3xl font-semibold tabular-nums">
+                  <span className="sr-only">{score.runs} runs for {score.wickets} wickets</span>
+                  <span aria-hidden="true">{score.runs}/{score.wickets}</span>
                 </p>
                 <p className="text-sm text-emerald-100">{score.overs} overs · Run rate {score.runRate.toFixed(2)}</p>
               </>

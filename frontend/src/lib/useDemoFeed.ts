@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { demoSocketUrl, getDemoBalls, getDemoMatch } from "./api";
 import { applyDelivery } from "./liveScore";
-import type { Ball, ChatMessage, ChatUpdate, LeaderboardUpdate, LiveBall, Match } from "./types";
+import type { Ball, ChatMessage, ChatUpdate, CommentaryUpdate, LeaderboardUpdate, LiveBall, Match } from "./types";
 
 const FEED_SIZE = 30;
 const CHAT_SIZE = 100;
@@ -42,6 +42,20 @@ export function useDemoFeed(refresh: number) {
       retry = setTimeout(() => snapshot ? connect() : void loadSnapshot(), ceiling * (0.5 + Math.random() / 2));
     }
 
+    function recoverCommentary(connection: WebSocket, match: Match) {
+      if (!recent.some((ball) => !ball.commentary)) return;
+      void getDemoBalls(Math.max(0, match.lastSeq - FEED_SIZE), controller.signal).then((balls) => {
+        if (controller.signal.aborted || socket !== connection || !snapshot || snapshot.cycle !== match.cycle) return;
+        const lines = new Map(balls.filter((ball) => ball.cycle === match.cycle && ball.commentary)
+          .map((ball) => [ball.seq, ball.commentary]));
+        recent = recent.map((ball) => ball.commentary || !lines.has(ball.seq) ? ball :
+          { ...ball, commentary: lines.get(ball.seq) });
+        setView({ match: snapshot, balls: recent });
+      }, () => {
+        // The feed remains usable. Later commentary frames or a subsequent reconnect can fill missing lines.
+      });
+    }
+
     function connect() {
       if (controller.signal.aborted || !snapshot) return;
 
@@ -58,12 +72,22 @@ export function useDemoFeed(refresh: number) {
       connection.onmessage = (event) => {
         if (controller.signal.aborted || socket !== connection || !snapshot) return;
         try {
-          const message: LiveBall | LeaderboardUpdate | ChatUpdate | { type: "ready"; seq: number } = JSON.parse(event.data);
+          const message: LiveBall | LeaderboardUpdate | ChatUpdate | CommentaryUpdate | { type: "ready"; seq: number } = JSON.parse(event.data);
           if (message.type === "ready") {
             attempt = 0;
             setStatus("live");
             setChatRevision((value) => value + 1);
             setLeaderboardRevision((value) => value + 1);
+            recoverCommentary(connection, snapshot);
+            return;
+          }
+          if (message.type === "commentary") {
+            if (message.matchId !== snapshot.id || message.cycle !== snapshot.cycle) return;
+            const index = recent.findIndex((ball) => ball.seq === message.seq && ball.cycle === message.cycle);
+            if (index !== -1) {
+              recent = recent.map((ball, i) => i === index ? { ...ball, commentary: message.commentary } : ball);
+              setView({ match: snapshot, balls: recent });
+            }
             return;
           }
           if (message.type === "chat") {

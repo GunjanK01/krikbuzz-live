@@ -27,6 +27,7 @@ export interface Ball {
   extras: number;
   extraType: "wide" | "no_ball" | null;
   dismissal: string | null;
+  commentary?: string | null;
 }
 
 export interface LiveBall extends Ball {
@@ -88,4 +89,12 @@ export interface ChatUpdate {
   type: "chat";
   matchId: string;
   message: ChatMessage;
+}
+
+export interface CommentaryUpdate {
+  type: "commentary";
+  matchId: string;
+  seq: number;
+  cycle: number;
+  commentary: string;
 }
