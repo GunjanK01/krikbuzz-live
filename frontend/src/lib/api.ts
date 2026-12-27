@@ -1,11 +1,21 @@
-import type { Ball, LeaderboardEntry, Match, Prediction, PredictionInput, Session } from "./types";
+import type { Ball, ChatMessage, LeaderboardEntry, Match, Prediction, PredictionInput, Session } from "./types";
 
 const baseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly retryAfter?: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 
 async function responseError(response: Response) {
   const result = await response.json().catch(() => null);
   const message = typeof result?.error === "string" ? result.error.trim() : "";
-  return new Error(message || `Request failed (${response.status})`);
+  const delay = response.headers.get("Retry-After")?.trim() ?? "";
+  const seconds = Number(delay);
+  const retryAfter = /^\d+$/.test(delay) && Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
+  return new ApiError(message || `Request failed (${response.status})`, response.status, retryAfter);
 }
 
 async function get<T>(path: string, signal: AbortSignal, token?: string): Promise<T> {
@@ -76,4 +86,18 @@ export function savePrediction(matchId: string, token: string, input: Prediction
   return post<{ cycle: number; prediction: Prediction }>(
     `/api/matches/${encodeURIComponent(matchId)}/predictions`, input, token,
   );
+}
+
+export async function getChat(matchId: string, signal: AbortSignal) {
+  const { messages } = await get<{ messages: ChatMessage[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`, signal,
+  );
+  return messages;
+}
+
+export async function sendChat(matchId: string, token: string, text: string) {
+  const { message } = await post<{ message: ChatMessage }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`, { text }, token,
+  );
+  return message;
 }

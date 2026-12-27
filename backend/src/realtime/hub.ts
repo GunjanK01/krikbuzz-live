@@ -4,7 +4,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { ballColumns } from "../db/columns.ts";
 import type { BallPublisher } from "../services/ingestBall.ts";
 import { countsAsWicket } from "../services/computeScoreboard.ts";
-import type { Ball } from "../types.ts";
+import type { Ball, ChatMessage } from "../types.ts";
 import { DeliveryStream } from "./deliveryStream.ts";
 
 const MAX_QUEUED_BYTES = 2 * 1024 * 1024;
@@ -24,6 +24,12 @@ export function attachHub(server: Server, pool: Pool) {
       return;
     }
     socket.send(JSON.stringify(message));
+  }
+
+  function sendToLiveRoom(matchId: string, message: object) {
+    for (const [socket, stream] of rooms.get(matchId) ?? []) {
+      if (stream.isLive) send(socket, message);
+    }
   }
 
   async function replay(socket: WebSocket, stream: DeliveryStream, matchId: string, since: number) {
@@ -95,17 +101,18 @@ export function attachHub(server: Server, pool: Pool) {
   return {
     publish: ((ball, leaderboard) => {
       const publishedAt = Date.now();
-      for (const [socket, stream] of rooms.get(ball.matchId) ?? []) {
+      for (const stream of rooms.get(ball.matchId)?.values() ?? []) {
         // The stream discards deliveries already seen during replay.
         stream.publish({ ball, publishedAt });
         if (stream.bufferedCount > MAX_PENDING_DELIVERIES) {
           stream.closeForBacklog();
         }
-        if (leaderboard && stream.isLive) {
-          send(socket, { type: "leaderboard", ...leaderboard });
-        }
       }
+      if (leaderboard) sendToLiveRoom(ball.matchId, { type: "leaderboard", ...leaderboard });
     }) satisfies BallPublisher,
+    publishChat(message: ChatMessage) {
+      sendToLiveRoom(message.matchId, { type: "chat", matchId: message.matchId, message });
+    },
     async close() {
       stopping = true;
       clearInterval(heartbeat);

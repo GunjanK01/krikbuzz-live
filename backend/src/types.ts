@@ -24,3 +24,12 @@ export interface Match {
   cycle: number;
   lastSeq: number;
 }
+
+export interface ChatMessage {
+  id: string;
+  matchId: string;
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: string;
+}

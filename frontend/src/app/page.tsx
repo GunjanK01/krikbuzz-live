@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Account } from "@/components/Account";
+import { Chat } from "@/components/Chat";
 import { BallFeed } from "@/components/BallFeed";
 import { Scoreboard } from "@/components/Scoreboard";
 import { Predictions } from "@/components/Predictions";
@@ -21,7 +22,7 @@ const statusLabels = {
 export default function Home() {
   const [refresh, setRefresh] = useState(0);
   const [session, setSession] = useState<Session | null>(null);
-  const { view, status, error, leaderboardRevision } = useDemoFeed(refresh);
+  const { view, status, error, leaderboardRevision, chatMessages, chatRevision, mergeChat } = useDemoFeed(refresh);
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-5 sm:px-6 sm:py-8">
@@ -49,6 +50,10 @@ export default function Home() {
             matchId={view.match.id} cycle={view.match.cycle} revision={leaderboardRevision}
           />
         </>
+      )}
+      {view && (
+        <Chat key={view.match.id} matchId={view.match.id} session={session} messages={chatMessages}
+          revision={chatRevision} mergeChat={mergeChat} />
       )}
       {view && <BallFeed balls={[...view.balls].reverse()} />}
     </main>

@@ -2,6 +2,8 @@ import { createServer } from "node:http";
 import { Pool } from "pg";
 import { createApp } from "./app.ts";
 import { attachHub } from "./realtime/hub.ts";
+import { createLlmClient } from "./services/llmClient.ts";
+import { createChatModerator } from "./services/moderation.ts";
 import { startSimulator } from "./services/simulator.ts";
 
 export async function startServer() {
@@ -16,6 +18,12 @@ export async function startServer() {
     jwtSecret,
     corsOrigin: process.env.CORS_ORIGIN,
     publish: (ball, leaderboard) => hub.publish(ball, leaderboard),
+    publishChat: (message) => hub.publishChat(message),
+    moderate: createChatModerator(createLlmClient({
+      baseUrl: process.env.LLM_BASE_URL,
+      apiKey: process.env.LLM_API_KEY,
+      model: process.env.LLM_MODEL,
+    })),
   });
   const server = createServer(app);
   const hub = attachHub(server, pool);

@@ -56,3 +56,13 @@ CREATE TABLE IF NOT EXISTS predictions (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (match_id, cycle, innings, over_number, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id uuid PRIMARY KEY,
+  match_id text NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text text NOT NULL CHECK (char_length(text) BETWEEN 1 AND 280 AND text !~ '^[[:space:]]|[[:space:]]$'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS chat_messages_match_recent ON chat_messages (match_id, created_at DESC, id DESC);
