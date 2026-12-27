@@ -5,7 +5,7 @@ import type { Ball } from "../src/types.ts";
 
 const ball = (seq: number, cycle = 1): Ball => ({
   seq, cycle, matchId: "demo", innings: 1, over: 0, ball: 1,
-  batRuns: 1, extras: 0, extraType: null, dismissal: null, createdAt: new Date(0),
+  batRuns: 1, extras: 0, extraType: null, dismissal: null, commentary: null, createdAt: new Date(0),
 });
 
 test("replays persisted rows and drains overlapping live events before declaring readiness", () => {

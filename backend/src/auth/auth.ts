@@ -31,9 +31,13 @@ export function createAuth(pool: Pool, secret: string) {
     }
   }
 
+  function verifyAuthorization(header?: string): string | null {
+    const token = /^Bearer ([^\s]+)$/i.exec(header ?? "")?.[1];
+    return token ? verifyToken(token) : null;
+  }
+
   const requireAuth: RequestHandler = async (req, res, next) => {
-    const token = /^Bearer ([^\s]+)$/i.exec(req.get("Authorization") ?? "")?.[1];
-    const id = token ? verifyToken(token) : null;
+    const id = verifyAuthorization(req.get("Authorization"));
     const user = id ? (await pool.query<User>(`SELECT ${userColumns} FROM users WHERE id = $1`, [id])).rows[0] : null;
     if (!user) {
       res.set("WWW-Authenticate", "Bearer").status(401).json({ error: "Authentication required" });
@@ -43,7 +47,7 @@ export function createAuth(pool: Pool, secret: string) {
     next();
   };
 
-  return { issueToken, verifyToken, requireAuth };
+  return { issueToken, verifyToken, verifyAuthorization, requireAuth };
 }
 
 export function requireRole(role: Role): RequestHandler {

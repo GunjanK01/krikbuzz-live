@@ -6,7 +6,7 @@ import { useCycleData } from "@/lib/useCycleData";
 const runBuckets: RunsBucket[] = ["0-5", "6-10", "11+"];
 const targets: PredictionTarget[] = ([1, 2] as const).flatMap((innings) =>
   Array.from({ length: 20 }, (_, over) => ({ innings, over })));
-const control = "rounded-lg border border-stone-400 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950";
+const control = "min-w-0 max-w-full rounded-lg border border-stone-400 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950";
 
 function inningsFinished(match: Match, innings: number) {
   const score = match.scoreboard.find((entry) => entry.innings === innings);

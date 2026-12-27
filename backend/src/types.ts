@@ -14,6 +14,7 @@ export interface Ball extends Delivery {
   innings: number;
   over: number;
   ball: number;
+  commentary: string | null;
   createdAt: Date;
 }
 

@@ -20,11 +20,14 @@ CREATE TABLE IF NOT EXISTS balls (
     'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket', 'run_out',
     'obstructing_the_field', 'hit_the_ball_twice'
   )),
+  commentary text,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (match_id, seq),
   CHECK (extra_type IS NULL OR extras >= 1),
   CHECK (extra_type IS DISTINCT FROM 'wide' OR bat_runs = 0)
 );
+
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS commentary text;
 
 CREATE INDEX IF NOT EXISTS balls_match_cycle_seq ON balls (match_id, cycle, seq);
 

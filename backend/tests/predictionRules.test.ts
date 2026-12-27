@@ -8,7 +8,7 @@ import { scoreCompletedOver } from "../src/services/scorePredictions.ts";
 
 const delivery: Ball = {
   matchId: "demo", cycle: 1, innings: 1, seq: 1, over: 0, ball: 1,
-  batRuns: 0, extras: 0, extraType: null, dismissal: null, createdAt: new Date(0),
+  batRuns: 0, extras: 0, extraType: null, dismissal: null, commentary: null, createdAt: new Date(0),
 };
 
 test("scores all nine bucket combinations and uses inclusive run boundaries", () => {

@@ -4,8 +4,9 @@ import { useId, useState, type FormEvent } from "react";
 import { authenticate, simulateDemo } from "@/lib/api";
 import type { Session } from "@/lib/types";
 
-const button = "rounded-lg bg-emerald-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60";
-const input = "rounded-lg border border-stone-400 bg-white px-3 py-2";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-950";
+const button = `rounded-lg bg-emerald-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-60 ${focus}`;
+const input = `w-full min-w-0 rounded-lg border border-stone-400 bg-white px-3 py-2 ${focus}`;
 
 export function Account({ session, setSession }: {
   session: Session | null;
@@ -55,7 +56,7 @@ export function Account({ session, setSession }: {
       <h2 id="account-heading" className="text-lg font-semibold">{session ? "Account" : mode === "login" ? "Log in" : "Sign up"}</h2>
       {session ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <p>{session.user.name}</p>
+          <p className="min-w-0 wrap-anywhere">{session.user.name}</p>
           <button type="button" className={button} disabled={busy} onClick={() => { setSession(null); setMessage(""); }}>Log out</button>
           {session.user.role === "admin" && (
             <button type="button" className={button} disabled={busy} onClick={() => void simulate()}>
@@ -78,7 +79,7 @@ export function Account({ session, setSession }: {
             <div className="relative">
               <input
                 id={passwordId}
-                className={`${input} w-full pr-12`}
+                className={`${input} pr-12`}
                 key={mode}
                 name="password"
                 type={showPassword ? "text" : "password"}
@@ -109,7 +110,7 @@ export function Account({ session, setSession }: {
           </div>
           <div className="flex flex-wrap gap-3 sm:col-span-2">
             <button type="submit" className={button} disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}</button>
-            <button type="button" className="rounded-lg px-2 text-sm font-medium underline" disabled={busy} onClick={() => {
+            <button type="button" className={`rounded-lg px-2 text-sm font-medium underline ${focus}`} disabled={busy} onClick={() => {
               setShowPassword(false);
               setMode(mode === "login" ? "signup" : "login");
               setMessage("");

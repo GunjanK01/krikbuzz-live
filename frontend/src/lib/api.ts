@@ -101,3 +101,7 @@ export async function sendChat(matchId: string, token: string, text: string) {
   );
   return message;
 }
+
+export function askMatch(matchId: string, question: string, token?: string) {
+  return post<{ answer: string }>(`/api/matches/${encodeURIComponent(matchId)}/ask`, { question }, token);
+}
