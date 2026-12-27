@@ -5,7 +5,7 @@ export function Scoreboard({ match }: { match: Match }) {
   return (
     <section aria-label="Scoreboard" className="rounded-2xl bg-emerald-950 p-5 text-white sm:p-8">
       <p className="text-sm font-medium text-emerald-200">T20 demo · Match {match.cycle}</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-4xl">{teams.join(" vs ")}</h1>
+      <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-4xl">{teams.join(" vs ")}</h2>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {match.scoreboard.map((score) => (
           <div key={score.innings} className="rounded-xl bg-emerald-900 p-4">

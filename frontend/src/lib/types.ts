@@ -28,3 +28,20 @@ export interface Ball {
   extraType: "wide" | "no_ball" | null;
   dismissal: string | null;
 }
+
+export interface LiveBall extends Ball {
+  type: "ball";
+  wicket: boolean;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: "fan" | "admin";
+}
+
+export interface Session {
+  token: string;
+  user: User;
+}

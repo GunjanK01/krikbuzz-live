@@ -1,54 +1,70 @@
 # Krikbuzz Live
 
-Version 1 runs a simulated India vs Australia T20 match. The browser polls Express for the score and recent deliveries; Neon PostgreSQL stores every ball.
+Krikbuzz Live runs a simulated India vs Australia T20 match. Neon PostgreSQL stores every delivery. Spectators start from a REST snapshot and receive new or missed deliveries over a public WebSocket.
 
 ## Local setup
 
-Use Node 22 and npm. Install dependencies with `npm ci` in both `backend/` and `frontend/` if needed.
+Use Node 22 and npm. Run `npm ci` in both `backend/` and `frontend/` if dependencies are missing or the lockfiles changed.
 
-In `backend/.env`, keep the existing pooled Neon `DATABASE_URL`. Set `DIRECT_URL` to the direct connection string for the same branch and database. An existing `DATABASE_URL_UNPOOLED` also works for setup. Use the Neon connection string with `sslmode=verify-full` to explicitly verify the server certificate and hostname. Keep credentials local. See the environment templates for variable names.
+Configure your local files using the environment templates:
 
-From the project root, initialize the database and start the backend:
+- `backend/.env` uses the pooled `DATABASE_URL` and a direct `DIRECT_URL` (or `DATABASE_URL_UNPOOLED`) for the same Neon app branch. Set a strong, randomly generated `JWT_SECRET`. `CORS_ORIGIN` defaults to `http://localhost:3000` and accepts comma-separated frontend origins.
+- `frontend/.env.local` uses `NEXT_PUBLIC_API_URL=http://localhost:4000` and `NEXT_PUBLIC_WS_URL=ws://localhost:4000/ws`. The WebSocket value is the full endpoint. For an HTTPS frontend, use a `wss://` endpoint. These public values are set at build time for production builds.
+
+From `backend/`:
 
 ```sh
-cd backend
 npm run db:setup
 npm run dev
 ```
 
-Setup creates the tables and seeds `demo` if it is missing. Re-running setup preserves existing deliveries. Use one backend process for the demo cadence. The simulator attempts a delivery every 2.5 seconds and skips overlapping ticks if the database is slow.
+Setup creates the tables and seeds the `demo` match if missing. Re-running it preserves existing deliveries and users. Run one backend process for the demo. The simulator attempts a delivery every 2.5 seconds and skips overlapping ticks if the database is slow.
 
-Open a second terminal in the project root and start the frontend:
+From `frontend/`:
 
 ```sh
-cd frontend
+npm run build
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000). The frontend defaults to the API at `http://localhost:4000`. Override it with `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if needed.
+Open [http://localhost:3000](http://localhost:3000). A refresh starts a new browser session and reconnects from the latest persisted score.
 
-## Version 1 API
+## Admin account
+
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally, then run `npm run admin:seed` from `backend/`. This creates the account or promotes the matching email and resets its password. Public signup always creates a fan. Log in as the admin to use the **Simulate delivery** control.
+
+## Version 2 API
 
 - `GET /api/health` returns `{"status":"ok"}`.
-- `GET /api/matches` returns `{ "matches": [...] }` with each match's sequence, active cycle, innings, and scores.
+- `GET /api/matches` returns `{ "matches": [...] }` with match sequence, active cycle, innings, and scores.
 - `GET /api/matches/demo/balls?since=0` returns `{ "balls": [...] }` in ascending sequence order. The cursor is exclusive and defaults to zero.
-
-A cycle starts over after both innings end, including a completed chase. The score resets to the new cycle and the delivery sequence continues from its previous value. A backend restart resumes from the stored match state. The UI displays the latest 30 deliveries in the active cycle.
+- `POST /api/auth/signup` accepts `email`, `password`, and `name`. `POST /api/auth/login` accepts `email` and `password`. Both return `{ token, user }`. Supply the token in the HTTP `Authorization: Bearer` header.
+- `POST /api/matches/:id/simulate` requires an admin. Omit the body or send `{}` for a random delivery. To specify a ball, send `batRuns`, `extras`, and optionally `extraType` and `dismissal`. Success returns HTTP 201 with `{ ball }`.
+- `/ws?matchId=demo&since=<seq>` is public. The server replays every later delivery as a `type: "ball"` message and sends `type: "ready"` with the cursor after the catch-up phase. Live delivery continues in sequence. A higher `cycle` on the next ball starts a new scoreboard while `seq` keeps increasing.
 
 ## Verification
 
-From `backend/`, run:
+From `backend/`:
 
 ```sh
 npm exec -- tsc --noEmit
 npm test
 npm run build
+npm run db:setup -- --test
 npm run test:integration
 ```
 
-The integration suite requires `TEST_DATABASE_URL` for a separate Neon branch. It initializes the schema, writes a uniquely named test match, and removes that match afterward. It checks transaction rollback, concurrent sequence allocation, ordered REST history, and cycle rollover.
+Set `TEST_DATABASE_URL` to a dedicated Neon test branch before running test setup or integration. The suite initializes the schema idempotently, creates a uniquely named match and user, and cleans them up. It exercises V1 scoring and transactional persistence, plus V2 auth, current database roles, simulation, and replay.
 
-From `frontend/`, run:
+With the local backend running, run the 50-client fan-out and reconnect check from `backend/`:
+
+```sh
+node scripts/load-test-ws.mjs
+```
+
+To target another instance, pass the full WS endpoint as the first argument and optionally its HTTP API base as the second. The script measures live delivery from the server publish timestamp, so use synchronized clocks for remote measurements.
+
+From `frontend/`:
 
 ```sh
 npm exec -- tsc --noEmit
@@ -56,4 +72,4 @@ npm run lint
 npm run build
 ```
 
-For a manual smoke check, open the UI and watch it advance. Stop the backend and confirm the UI retains the last score and shows a retry control. Restart the backend and confirm the feed resumes with a higher sequence.
+For a browser smoke test, watch the public score advance, take the browser offline for a few deliveries, then reconnect and confirm the feed catches up. Sign up as a fan, then log in separately as the seeded admin to check access to the simulation control.

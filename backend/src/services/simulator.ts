@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import type { Ball, Delivery } from "../types.ts";
-import { ingestBall } from "./ingestBall.ts";
+import { ingestBall, type BallPublisher } from "./ingestBall.ts";
 
 const INTERVAL_MS = 2500;
 const runs = [0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 6];
@@ -13,7 +13,7 @@ function isFreeHit(balls: readonly Ball[]): boolean {
   return false;
 }
 
-function simulateDelivery(balls: readonly Ball[]): Delivery {
+export function simulateDelivery(balls: readonly Ball[]): Delivery {
   const outcome = Math.random();
   if (outcome < 0.05) return { batRuns: 0, extras: 1, extraType: "wide", dismissal: null };
   if (outcome < 0.07) return { batRuns: 0, extras: 1, extraType: "no_ball", dismissal: null };
@@ -21,11 +21,11 @@ function simulateDelivery(balls: readonly Ball[]): Delivery {
   return { batRuns: runs[Math.floor(Math.random() * runs.length)], extras: 0, extraType: null, dismissal: null };
 }
 
-export function startSimulator(pool: Pool) {
+export function startSimulator(pool: Pool, publish: BallPublisher) {
   let pending: Promise<unknown> | undefined;
   function tick() {
     if (pending) return;
-    pending = ingestBall(pool, "demo", simulateDelivery)
+    pending = ingestBall(pool, "demo", simulateDelivery, publish)
       .catch((error: unknown) => console.error("Demo delivery failed", error))
       .finally(() => { pending = undefined; });
   }

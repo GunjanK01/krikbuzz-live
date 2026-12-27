@@ -18,13 +18,21 @@ export function nextDeliveryPosition(cycle: number, balls: readonly Ball[]) {
   return { cycle: cycle + 1, innings: 1, legalBalls: 0 };
 }
 
-export async function ingestBall(pool: Pool, matchId: string, nextDelivery: Delivery | ((inningsBalls: readonly Ball[]) => Delivery)): Promise<Ball> {
-  // This resolves only after commit. The V1 feed reads committed rows via REST.
-  return withTransaction(pool, async (client) => {
+export class MatchNotFoundError extends Error {}
+
+export type BallPublisher = (ball: Ball) => void;
+
+export async function ingestBall(
+  pool: Pool,
+  matchId: string,
+  nextDelivery: Delivery | ((inningsBalls: readonly Ball[]) => Delivery),
+  publish?: BallPublisher,
+): Promise<Ball> {
+  const committed = await withTransaction(pool, async (client) => {
     const { rows: [match] } = await client.query<Match>(
       `SELECT ${matchColumns} FROM matches WHERE id = $1 FOR UPDATE`, [matchId],
     );
-    if (!match) throw new Error(`Match ${matchId} does not exist`);
+    if (!match) throw new MatchNotFoundError(`Match ${matchId} does not exist`);
 
     const { rows: activeBalls } = await client.query<Ball>(
       `SELECT ${ballColumns} FROM balls WHERE match_id = $1 AND cycle = $2 ORDER BY seq`,
@@ -44,4 +52,6 @@ export async function ingestBall(pool: Pool, matchId: string, nextDelivery: Deli
       delivery.batRuns, delivery.extras, delivery.extraType, delivery.dismissal]);
     return ball;
   });
+  publish?.(committed);
+  return committed;
 }

@@ -31,3 +31,13 @@ CREATE INDEX IF NOT EXISTS balls_match_cycle_seq ON balls (match_id, cycle, seq)
 INSERT INTO matches (id, home_team, away_team)
 VALUES ('demo', 'India', 'Australia')
 ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS users (
+  id uuid PRIMARY KEY,
+  email text NOT NULL UNIQUE CHECK (email = lower(btrim(email)) AND length(email) > 0),
+  password_hash text NOT NULL,
+  name text NOT NULL,
+  role text NOT NULL DEFAULT 'fan' CHECK (role IN ('fan', 'admin')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
