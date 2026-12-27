@@ -5,7 +5,7 @@ import { withTransaction } from "../config/db.ts";
 import { getTestDatabaseUrl } from "../config/testDatabase.ts";
 
 export async function setupDatabase(pool: Pool) {
-  const sql = await readFile(new URL("../../src/db/schema.sql", import.meta.url), "utf8");
+  const sql = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
   await withTransaction(pool, async (client) => {
     await client.query(sql);
   });
