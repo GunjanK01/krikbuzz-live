@@ -1,13 +1,13 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "dist/index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/computeScoreboard.test.ts tests/ingestBall.test.ts tests/auth.test.ts tests/deliveryStream.test.ts tests/predictionRules.test.ts tests/chatRules.test.ts tests/llmClient.test.ts tests/commentary.test.ts tests/askMatch.test.ts",
+    "test": "node --import tsx --test tests/computeScoreboard.test.ts tests/ingestBall.test.ts tests/auth.test.ts tests/deliveryStream.test.ts tests/predictionRules.test.ts tests/chatRules.test.ts tests/llmClient.test.ts tests/commentary.test.ts tests/askMatch.test.ts tests/releaseConfig.test.ts",
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "build": "tsc && node -e \"require('node:fs').copyFileSync('src/db/schema.sql', 'dist/db/schema.sql')\"",
     "start": "node dist/index.js",
-    "test:integration": "node --import tsx --test --test-concurrency=1 tests/matches.test.ts tests/predictions.test.ts tests/chat.test.ts tests/groundedAi.test.ts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/matches.test.ts tests/predictions.test.ts tests/chat.test.ts tests/groundedAi.test.ts tests/contract.test.ts",
     "db:setup": "node --import tsx src/db/setup.ts",
     "admin:seed": "node --import tsx src/db/seedAdmin.ts"
   },
@@ -34,5 +34,8 @@
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": "^22.17.0 || ^24.0.0"
+  }
 }

@@ -1,95 +1,134 @@
 # Krikbuzz Live
 
-Krikbuzz Live runs a simulated India vs Australia T20 match. Neon PostgreSQL stores every delivery. Spectators start from a REST snapshot and receive new or missed deliveries over a public WebSocket.
+A mobile-first cricket match centre with a continuously simulated India vs Australia T20 match. Spectators can watch the score, leaderboard, and chat without an account. Fans can log in to predict over totals and post chat.
 
-## Local setup
+## Architecture & Key Engineering Choices
 
-Use Node 22 and npm. Run `npm ci` in both `backend/` and `frontend/` if dependencies are missing or the lockfiles changed.
+- **Client and API.** Next.js on Vercel uses Express REST for snapshots and commands, and native WebSockets for public live updates. The backend runs as a persistent Node service.
+- **Durable deliveries.** Neon PostgreSQL stores matches, balls, users, predictions, and chat. One transaction locks the match row, advances `seq`, writes the ball and any over scores, then commits before broadcasting. A new match cycle resets scores and keeps the sequence increasing.
+- **Predictions and access.** Signup always creates a fan. JWT-protected requests check the current database role. Predictions take a shared match lock and close at the first delivery of the over. The sixth legal delivery awards 10, 3, or 0 points.
+- **AI.** Chat is rate-limited before moderation and saved only on approval. Commentary runs after ball fan-out and falls back to a line derived from the delivery. Ask the Match works from precomputed active-cycle facts.
 
-Configure your local files using the environment templates:
+## Fresh Local Setup & Run Commands
 
-- `backend/.env` uses the pooled `DATABASE_URL` and a direct `DIRECT_URL` (or `DATABASE_URL_UNPOOLED`) for the same Neon app branch. Set a strong, randomly generated `JWT_SECRET`. `CORS_ORIGIN` defaults to `http://localhost:3000` and accepts comma-separated frontend origins.
-- `frontend/.env.local` uses `NEXT_PUBLIC_API_URL=http://localhost:4000` and `NEXT_PUBLIC_WS_URL=ws://localhost:4000/ws`. The WebSocket value is the full endpoint. For an HTTPS frontend, use a `wss://` endpoint. These public values are set at build time for production builds.
+1. Use Node 22.17+ in the Node 22 line, or Node 24. Run `npm ci` in both `backend/` and `frontend/`.
+2. Copy the environment templates to local files and fill in values privately.
 
-From `backend/`:
+   ```sh
+   cp -n backend/.env.example backend/.env
+   cp -n frontend/.env.example frontend/.env.local
+   ```
 
-```sh
-npm run db:setup
-npm run dev
+   Run these copy commands on a fresh checkout. Keep any existing local configuration and add only missing variables. In the backend, use the app branch's pooled `DATABASE_URL` and direct `DIRECT_URL` (or `DATABASE_URL_UNPOOLED`), with `sslmode=verify-full`. Set `TEST_DATABASE_URL` to a separate Neon branch. Set a strong random `JWT_SECRET`, the admin credentials, and the provider settings in the deployment table below. The browser uses the frontend at port 3000 and talks directly to the API at `http://localhost:4000` and WS at `ws://localhost:4000/ws`. Leave `TRUST_PROXY` empty locally.
+
+3. From `backend/`, apply the schema, create or promote the demo admin, and run the backend.
+
+   ```sh
+   npm run db:setup
+   npm run db:setup -- --test
+   npm run admin:seed
+   npm run dev
+   ```
+
+   Setup preserves existing data. Admin seeding updates the matching account's password and role. Keep the admin password private.
+
+4. From `frontend/` in another terminal, run `npm run build` and `npm run dev`. Open `http://localhost:3000`. A browser refresh fetches the current score and clears the in-memory login.
+
+## Deployment Guide
+
+### Neon and the persistent backend
+
+Use one always-on backend replica, with a separate Neon branch for integration tests. Render's free tier can spin down without inbound traffic, so choose an always-on plan for the submission. Railway users should keep the service running and expose its public domain. [Render service settings](https://render.com/docs/web-services) · [Render WebSockets](https://render.com/docs/websocket) · [Render idle limits](https://render.com/docs/free) · [Railway monorepo settings](https://docs.railway.com/deployments/monorepo)
+
+| Setting | Render Node Web Service or Railway service |
+| --- | --- |
+| Repository root directory | `backend` |
+| Node | `package.json` engines support Node 22 and 24. Use a current patch in either supported line. |
+| Build command | `npm ci --include=dev && npm run build` |
+| Pre-deploy command | `node dist/db/setup.js` |
+| Start command | `node dist/index.js` |
+| HTTP health check | `/api/health` |
+| Public network | Publish one HTTPS host. The Node process binds to `0.0.0.0` on the host-provided `PORT`. |
+
+The build copies `schema.sql` into `dist/db/`. The compiled migration, admin seed, and server use runtime dependencies, so `tsx` is only needed for the development commands. If your plan lacks a pre-deploy command, run `npm run build` followed by `node dist/db/setup.js` from a trusted machine configured for the app branch before deploying. [Render deploy commands](https://render.com/docs/deploys) · [Railway build and start commands](https://docs.railway.com/builds/build-and-start-commands) · [Railway pre-deploy commands](https://docs.railway.com/deployments/pre-deploy-command)
+
+| Backend variable | Value or purpose |
+| --- | --- |
+| `DATABASE_URL` | Pooled Neon app-branch URL with `sslmode=verify-full`. |
+| `DIRECT_URL` | Direct URL to the same branch for migrations. `DATABASE_URL_UNPOOLED` is also accepted. |
+| `JWT_SECRET` | Strong random value. Keep it stable across deploys. |
+| `CORS_ORIGIN` | Exact HTTPS frontend origin. Comma-separate additional allowed origins. |
+| `TRUST_PROXY` | Optional. Set `1` only once you've verified one trusted forwarding hop and no shorter path to the service. |
+| `LLM_BASE_URL` | OpenAI-compatible API base before `/chat/completions`, for example `https://api.groq.com/openai/v1`. |
+| `LLM_API_KEY`, `LLM_MODEL` | Provider credentials and model. Required to demonstrate live moderation and Ask. |
+| `COMMENTARY_ENABLED` | Optional. Set `false` for deterministic commentary only. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Needed only where you run the one-time seed. After migration, run `node dist/db/seedAdmin.js` from a runtime shell with those variables and the app `DATABASE_URL`. Local `npm run admin:seed` is equivalent. |
+
+Keep `TEST_DATABASE_URL` in your test environment. When no valid Bearer token is supplied, Ask applies its in-memory limit by Express client IP. Verify the forwarding topology before enabling proxy trust. An overly broad setting or a shorter path can make the client IP spoofable. [Express proxy settings](https://expressjs.com/en/security/proxies/)
+
+### Vercel frontend
+
+Import the same repository. Set root directory to `frontend`, framework preset to **Next.js**, install command to `npm ci`, and build command to `npm run build`. Set the two public variables for Production before deploying. The URLs are embedded at build time, so redeploy after a change. Set the backend's `CORS_ORIGIN` to the deployed Vercel origin. [Vercel build configuration](https://vercel.com/docs/builds/configure-a-build) · [Vercel environment variables](https://vercel.com/docs/environment-variables)
+
+```dotenv
+NEXT_PUBLIC_API_URL=https://your-api.example.com
+NEXT_PUBLIC_WS_URL=wss://your-api.example.com/ws
 ```
 
-Setup creates the tables and seeds the `demo` match if missing. Re-running it preserves existing deliveries and users. Run one backend process for the demo. The simulator attempts a delivery every 2.5 seconds and skips overlapping ticks if the database is slow.
+## API Summary
 
-From `frontend/`:
+| Route | Behavior |
+| --- | --- |
+| `GET /api/health`, `GET /api/matches` | Public health and match snapshots. |
+| `GET /api/matches/:id/balls?since=<seq>` | Public persisted history after the exclusive cursor. |
+| `/ws?matchId=<id>&since=<seq>` | Public replay and live `ball` frames, plus `ready`, `leaderboard`, `chat`, and `commentary` events. Only ball frames advance the replay cursor. |
+| `POST /api/auth/signup`, `POST /api/auth/login` | Return `{ token, user }`. Use a Bearer token for protected routes. |
+| `POST /api/matches/:id/predictions`, `GET /api/matches/:id/predictions/me` | Authenticated predictions. The API uses zero-based over indices (0–19). |
+| `GET /api/matches/:id/leaderboard` | Public active-cycle rankings by points, then name and user ID. |
+| `GET /api/matches/:id/chat`, `POST /api/matches/:id/chat` | Public history and authenticated posting. Chat spans cycles. Rejection is `422`, limit is `429` with `Retry-After`, and moderation outages return `503`. |
+| `POST /api/matches/:id/ask` | Public `{ question }` → `{ answer }`. Ten requests per minute per authenticated user or IP. Provider failure returns `503`. |
+| `POST /api/matches/:id/simulate` | Admin only. Send `{}` for random delivery or supply `batRuns`, `extras`, and optional `extraType` and `dismissal`. |
 
-```sh
-npm run build
-npm run dev
-```
+## Demo Walkthrough Script
 
-Open [http://localhost:3000](http://localhost:3000). A refresh starts a new browser session and reconnects from the latest persisted score.
+1. Open the deployed frontend in two tabs. In a signed-out tab, show the scoreboard, public chat history, and the WebSocket ball sequence. Take that tab offline for several balls and reconnect. Verify that missed deliveries appear in order.
+2. Sign in as a fan and predict an open over. Show that its first delivery locks it, including a wide or no-ball. Let six legal balls complete the over and check personal points and the public leaderboard in both tabs.
+3. Post ordinary chat and confirm each tab displays it once. Try a direct insult and confirm `422` with the draft retained. Submit six attempts within ten seconds under the same account, using multiple tabs if needed, and confirm `429` with a retry delay. Rejected attempts count toward the limit.
+4. Sign in as the seeded admin and use **Simulate delivery**. Show the immediate ball, then its commentary. Confirm a fan account has no simulate control and its direct request gets `403`.
+5. Ask for the current score and run rate, then ask for the top scorer. Compare the first answer to its match snapshot and show the refusal for the second. At 360–390 px, inspect overflow, tab focus, screen-reader scores, and loading, empty, and error states.
 
-## Admin account
+## Walkthrough Answers
 
-Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally, then run `npm run admin:seed` from `backend/`. This creates the account or promotes the matching email and resets its password. Public signup always creates a fan. Log in as the admin to use the **Simulate delivery** control.
+**How does a reconnecting fan receive missed balls?** The client sends its last applied sequence as `since`. The hub subscribes that socket in replay mode before reading the database. It sends committed rows in order, drains newer buffered deliveries, deduplicates by sequence, and then marks the socket live. The browser resumes from its newest applied ball, including after a cycle change.
 
-## API
+**How do you stop AI from inventing stats?** Ask reads all active-cycle deliveries in one database snapshot and computes stats in code. The model can choose verified statements from those stats. The server checks both the numeric tokens and the matched statements. Unsupported facts, such as player names and personal scores that the simulator does not record, get a fixed refusal.
 
-- `GET /api/health` returns `{"status":"ok"}`.
-- `GET /api/matches` returns `{ "matches": [...] }` with match sequence, active cycle, innings, and scores.
-- `GET /api/matches/demo/balls?since=0` returns `{ "balls": [...] }` in ascending sequence order. The cursor is exclusive and defaults to zero.
-- `POST /api/auth/signup` accepts `email`, `password`, and `name`. `POST /api/auth/login` accepts `email` and `password`. Both return `{ token, user }`. Supply the token in the HTTP `Authorization: Bearer` header.
-- `POST /api/matches/:id/simulate` requires an admin. Omit the body or send `{}` for a random delivery. To specify a ball, send `batRuns`, `extras`, and optionally `extraType` and `dismissal`. Success returns HTTP 201 with `{ ball }`.
-- `/ws?matchId=demo&since=<seq>` is public. The server replays every later delivery as a `type: "ball"` message and sends `type: "ready"` with the cursor after the catch-up phase. Live delivery continues in sequence. A higher `cycle` on the next ball starts a new scoreboard while `seq` keeps increasing.
+**What breaks first at 100,000 fans?** Expect one Node process to hit socket, serialization, or network egress limits first. A reconnect surge also drives concurrent history queries and replay buffers. The per-match database lock serializes writes, but the simulator writes far less often than the server fans out. Measure connection counts, memory, send-buffer size, egress, event-loop lag, and database latency before changing that design.
 
-- `POST /api/matches/:id/predictions` requires a Bearer token and accepts `{ innings, over, bucket }`. The API uses zero-based over indices (0–19). A successful submission returns `{ cycle, prediction }` with HTTP 201. The first delivery, including a wide or no-ball, locks the over.
-- `GET /api/matches/:id/predictions/me` requires a Bearer token and returns `{ matchId, cycle, predictions }`.
-- `GET /api/matches/:id/leaderboard` is public and returns `{ matchId, cycle, leaderboard }`. It ranks scored predictions by total points, then name and user ID. A live `type: "leaderboard"` frame prompts a refresh and carries no ball cursor.
-- `GET /api/matches/:id/chat?limit=50` is public and returns `{ messages }` from oldest to newest. The maximum limit is 100.
-- `POST /api/matches/:id/chat` requires a Bearer token and accepts `{ text }`. Accepted messages are stored, sent to live spectators in the same match as `type: "chat"` frames, and returned as `{ message }` with HTTP 201. Chat history spans cycles.
+## Verification and Submission
 
-## Chat moderation
-
-Set `LLM_BASE_URL` to an OpenAI-compatible API base such as `https://api.groq.com/openai/v1`, set `LLM_API_KEY` to your provider key, and set `LLM_MODEL` to your provider's model ID. The client appends `/chat/completions`. Missing settings and provider failures keep the scoreboard and history available and make posting return HTTP 503.
-
-Chat allows five attempts per user in a sliding ten-second window, including moderation rejections and provider failures. This limiter is in memory per backend instance. V7 moves the state to Redis. Excess attempts return HTTP 429 with `Retry-After` in seconds. Moderation rejection returns HTTP 422.
-
-## Commentary and Ask the match
-
-Ball commentary is generated after each committed delivery is published. Set `COMMENTARY_ENABLED=false` to use only deterministic commentary. Commentary also falls back if the provider is unavailable, already handling another commentary request, or recently returned HTTP 429. Saved lines appear in ball history. A separate `type: "commentary"` event carries the delivery's match, cycle, and sequence so the browser can update the correct row.
-
-`POST /api/matches/:id/ask` is public. It accepts `{ question }` and returns `{ answer }` using the active cycle's recorded stats. The model selects verified match facts and the server validates its response. The app refuses unsupported questions, including player-level stats such as top scorer, because individual players aren't tracked.
-
-Questions are limited to ten per minute in a sliding window per signed-in user or per IP when the caller has no valid session. Configure Express `trust proxy` for the actual trusted proxy topology in V6 before relying on the public IP limit behind a reverse proxy. The existing `LLM_*` settings apply to Ask. If the provider is unavailable, Ask returns HTTP 503 and the live match continues.
-
-## Verification
-
-From `backend/`:
+From `backend/`, run:
 
 ```sh
-npm exec -- tsc --noEmit
+npx tsc --noEmit
 npm test
 npm run build
 npm run db:setup -- --test
 npm run test:integration
 ```
 
-Set `TEST_DATABASE_URL` to a dedicated Neon test branch before running test setup or integration. The suites initialize the schema idempotently and clean up their uniquely named test matches and users. They cover V1 scoring and persistence, V2 authentication and replay, V3 prediction locking, scoring, and cycle isolation, V4 chat with mocked moderation, and V5 commentary and Ask with mocked model calls.
+The test branch must be separate. The integration suite includes mocked AI, isolated test fixtures, and cleanup. From `frontend/`, run `npx tsc --noEmit`, `npm run lint`, and `npm run build`.
 
-With the local backend running, run the 50-client fan-out and reconnect check from `backend/`:
-
-```sh
-node scripts/load-test-ws.mjs
-```
-
-To target another instance, pass the full WS endpoint as the first argument and optionally its HTTP API base as the second. The script measures live delivery from the server publish timestamp, so use synchronized clocks for remote measurements.
-
-From `frontend/`:
+With the local backend running, use `node scripts/load-test-ws.mjs` from `backend/`. Re-run against the deployed service:
 
 ```sh
-npm exec -- tsc --noEmit
-npm run lint
-npm run build
+node scripts/load-test-ws.mjs wss://your-api.example.com/ws https://your-api.example.com
 ```
 
-For a browser smoke test, watch the public score advance, take the browser offline for a few deliveries, then reconnect and confirm the feed catches up. Sign up as a fan, then log in separately as the seeded admin to check access to the simulation control.
+Use synchronized clocks to compare the client receive time to the server publish timestamp. Record the result in the roadmap after checking the deployed URL. The script opens 50 clients, reconnects 10, and requires under 1 second of live delivery latency with no gaps, duplicates, or ordering errors.
+
+- [ ] Backend health, persisted history, and full public frontend URL work from a fresh browser.
+- [ ] All integration suites pass on the dedicated test branch.
+- [ ] Walk through M1–M7, including an admin simulation, mobile accessibility, real provider verdicts, and a reconnect.
+- [ ] Record the deployed V6 50-client result in the roadmap: max latency ___ ms, gaps ___, duplicates ___, ordering errors ___.
+- [ ] Submit the repository and deployed frontend URLs by the assignment deadline.

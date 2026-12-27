@@ -35,6 +35,7 @@ export async function startServer(options: {
   const app = createApp(pool, {
     jwtSecret,
     corsOrigin: process.env.CORS_ORIGIN,
+    trustProxy: process.env.TRUST_PROXY,
     now: options.now,
     publish: (ball, leaderboard) => publishBall(ball, leaderboard),
     publishChat: (message) => hub.publishChat(message),
@@ -50,7 +51,7 @@ export async function startServer(options: {
     if (!rows.length) throw new Error("Demo match is missing. Run npm run db:setup first.");
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, () => {
+      server.listen(port, "0.0.0.0", () => {
         server.off("error", reject);
         resolve();
       });
