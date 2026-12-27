@@ -2,6 +2,36 @@
 
 A mobile-first cricket match centre with a continuously simulated India vs Australia T20 match. Spectators can watch the score, leaderboard, and chat without an account. Fans can log in to predict over totals and post chat.
 
+## Live Demo
+
+- [Frontend on Vercel](https://krikbuzz-live-bay-sigma.vercel.app)
+- [Backend on Render](https://krikbuzz-live-backend-d0u8.onrender.com)
+- WebSocket endpoint `wss://krikbuzz-live-backend-d0u8.onrender.com/ws`
+
+## Verified Performance (Deployed 50-Client Load Test)
+
+Recorded on **2026-12-27** from `backend/`:
+
+```sh
+node scripts/load-test-ws.mjs wss://krikbuzz-live-backend-d0u8.onrender.com/ws https://krikbuzz-live-backend-d0u8.onrender.com
+```
+
+> 50 clients, 10 reconnects, 420 live deliveries. Maximum latency 70 ms. No gaps or duplicates.
+
+The run recorded **0 ordering errors** and met the **< 1000 ms** delivery target.
+
+## Assignment Requirements (M1–M7)
+
+| Requirement | Krikbuzz Live |
+| --- | --- |
+| M1 · Auth and roles | Signup and login issue Bearer tokens. The server checks the current role and reserves manual simulation for admins. |
+| M2 · Live feed | PostgreSQL stores every delivery by increasing sequence. The score counts runs, wickets, legal overs and run rate from persisted deliveries. |
+| M3 · Realtime | Spectators reconnect with their last cursor. The server replays the missing range before switching them back to live delivery. |
+| M4 · Predictions | One bucket per user per over. The opening delivery locks the over and the sixth legal ball awards 10, 3 or 0 points. The leaderboard updates live. |
+| M5 · Fan chat | Per-match chat persists approved messages, limits posting to five attempts per ten seconds, and rejects abuse with HTTP 422. |
+| M6 · Grounded AI | Commentary follows the committed ball asynchronously. Ask uses verified active-cycle facts and refuses questions that require unrecorded information. |
+| M7 · Product quality | Responsive match centre with a sticky score, accessible forms, keyboard controls, readable scores, and loading, empty and error states. |
+
 ## Architecture & Key Engineering Choices
 
 - **Client and API.** Next.js on Vercel uses Express REST for snapshots and commands, and native WebSockets for public live updates. The backend runs as a persistent Node service.
@@ -32,7 +62,7 @@ A mobile-first cricket match centre with a continuously simulated India vs Austr
 
    Setup preserves existing data. Admin seeding updates the matching account's password and role. Keep the admin password private.
 
-4. From `frontend/` in another terminal, run `npm run build` and `npm run dev`. Open `http://localhost:3000`. A browser refresh fetches the current score and clears the in-memory login.
+4. From `frontend/` in another terminal, run `npm run build` and `npm run dev`. Open `http://localhost:3000`. A browser refresh fetches the current score and keeps your login for the current tab via `sessionStorage` (cleared on logout or tab close).
 
 ## Deployment Guide
 
@@ -130,5 +160,5 @@ Use synchronized clocks to compare the client receive time to the server publish
 - [ ] Backend health, persisted history, and full public frontend URL work from a fresh browser.
 - [ ] All integration suites pass on the dedicated test branch.
 - [ ] Walk through M1–M7, including an admin simulation, mobile accessibility, real provider verdicts, and a reconnect.
-- [ ] Record the deployed V6 50-client result in the roadmap: max latency ___ ms, gaps ___, duplicates ___, ordering errors ___.
+- [x] Record the deployed 50-client result from 2026-12-27 in the roadmap.
 - [ ] Submit the repository and deployed frontend URLs by the assignment deadline.
